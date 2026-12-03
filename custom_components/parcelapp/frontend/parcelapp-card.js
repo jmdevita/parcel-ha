@@ -21,6 +21,17 @@ const STATUS = {
   delivered: { icon: "mdi:package-variant-closed-check", tone: "neutral", rank: 5, label: "Delivered" },
 };
 
+// How long a delivered parcel stays on the card. The value is the number of
+// days counted from the delivery day, so 1 means "gone the next day".
+const DELIVERED_MODES = {
+  hide: { days: 0, label: "Never show" },
+  "1_day": { days: 1, label: "Hide after 1 day" },
+  "3_days": { days: 3, label: "Hide after 3 days" },
+  "7_days": { days: 7, label: "Hide after 7 days" },
+  always: { days: Infinity, label: "Always show" },
+};
+const DEFAULT_DELIVERED = "1_day";
+
 const STYLE = `
   :host { display: block; height: 100%; }
   ha-card {
@@ -114,21 +125,29 @@ class ParcelAppCard extends HTMLElement {
   }
 
   static getStubConfig() {
-    return { title: "Parcels" };
+    return { title: "Parcels", delivered: DEFAULT_DELIVERED };
   }
 
   static getConfigForm() {
     return {
       schema: [
         { name: "title", selector: { text: {} } },
-        { name: "show_delivered", selector: { boolean: {} } },
+        {
+          name: "delivered",
+          selector: {
+            select: {
+              mode: "dropdown",
+              options: Object.entries(DELIVERED_MODES).map(([value, mode]) => ({ value, label: mode.label })),
+            },
+          },
+        },
         { name: "max_items", selector: { number: { min: 1, max: 50, mode: "box" } } },
         { name: "entry_id", selector: { config_entry: { integration: "parcelapp" } } },
       ],
       computeLabel: (field) =>
         ({
           title: "Title",
-          show_delivered: "Show delivered parcels",
+          delivered: "Delivered parcels (hidden after 1 day when empty)",
           max_items: "Maximum parcels shown",
           entry_id: "Parcel account (all accounts when empty)",
         })[field.name],
@@ -139,7 +158,10 @@ class ParcelAppCard extends HTMLElement {
     if (config.max_items !== undefined && !(Number(config.max_items) >= 1)) {
       throw new Error("max_items must be 1 or more");
     }
-    this._config = { title: "Parcels", show_delivered: true, ...config };
+    if (config.delivered !== undefined && !(config.delivered in DELIVERED_MODES)) {
+      throw new Error(`delivered must be one of: ${Object.keys(DELIVERED_MODES).join(", ")}`);
+    }
+    this._config = { title: "Parcels", ...config };
     this._render();
     if (this._hass && this.isConnected) this._load();
   }
@@ -187,12 +209,30 @@ class ParcelAppCard extends HTMLElement {
     this._render();
   }
 
+  _deliveredDays() {
+    const { delivered, show_delivered: legacy } = this._config;
+    if (delivered) return DELIVERED_MODES[delivered].days;
+    // Cards saved before the dropdown existed used a yes/no option.
+    if (legacy === false) return DELIVERED_MODES.hide.days;
+    if (legacy === true) return DELIVERED_MODES.always.days;
+    return DELIVERED_MODES[DEFAULT_DELIVERED].days;
+  }
+
+  // Days since delivery, or null when the carrier's date could not be read.
+  _deliveredAgo(item) {
+    return item.delivered_date ? daysBetween(item.delivered_date, this._data.today) : null;
+  }
+
   _visible() {
     const today = this._data.today;
-    let items = this._data.deliveries.slice();
-    if (!this._config.show_delivered) {
-      items = items.filter((item) => item.status !== "delivered");
-    }
+    const keepDays = this._deliveredDays();
+    const items = this._data.deliveries.filter((item) => {
+      if (item.status !== "delivered") return true;
+      if (keepDays === 0) return false;
+      const ago = this._deliveredAgo(item);
+      // With no readable delivery date the parcel stays until Parcel drops it.
+      return ago === null || ago < keepDays;
+    });
     const rank = (item) => (STATUS[item.status] || STATUS.unknown).rank;
     const days = (item) => {
       const diff = item.expected_date ? daysBetween(today, item.expected_date) : null;
@@ -248,6 +288,11 @@ class ParcelAppCard extends HTMLElement {
   }
 
   _chip(item, status) {
+    if (item.status === "delivered") {
+      const ago = this._deliveredAgo(item);
+      const when = ago === 0 ? " today" : ago === 1 ? " yesterday" : "";
+      return el("span", "chip", `Delivered${when}`);
+    }
     if (!this._chipShowsEta(item)) {
       return el("span", "chip", item.status === "pickup" ? "Pick up" : status.label);
     }
@@ -390,6 +435,10 @@ class ParcelAppCard extends HTMLElement {
     const today = active.filter((item) => item.expected_date === this._data.today).length;
     const parts = [`${active.length} active`];
     if (today) parts.push(`${today} arriving today`);
+    const deliveredToday = all.filter(
+      (item) => item.status === "delivered" && this._deliveredAgo(item) === 0,
+    ).length;
+    if (deliveredToday && this._deliveredDays() > 0) parts.push(`${deliveredToday} delivered today`);
     heading.append(el("div", "summary", parts.join(" · ")));
 
     const items = this._visible();

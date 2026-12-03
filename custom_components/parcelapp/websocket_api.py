@@ -1,8 +1,9 @@
 """Websocket API for the Parcel dashboard card."""
 
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
+from dateutil.parser import ParserError, parse
 import voluptuous as vol
 
 from homeassistant.components import websocket_api
@@ -52,6 +53,43 @@ def _clock(raw: Any) -> str | None:
     return parsed.strftime("%H:%M")
 
 
+def _past_date(raw: Any, today: date) -> date | None:
+    """Read a carrier's event date as a day that is not in the future.
+
+    Carriers write event dates in their own formats, some without a year and
+    some ambiguous between day-first and month-first. Of the readings that are
+    not in the future, the one closest to today is taken.
+    """
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    text = raw.replace("  ", " ").strip()
+    candidates: list[date] = []
+    try:
+        candidates.append(datetime.fromisoformat(text[:19]).date())
+    except ValueError:
+        default = datetime(today.year, today.month, today.day)
+        for dayfirst in (True, False):
+            try:
+                candidates.append(
+                    parse(text, dayfirst=dayfirst, fuzzy=True, default=default).date()
+                )
+            except (ParserError, ValueError, OverflowError, TypeError):
+                continue
+    # One day of slack for carriers in a timezone ahead of this one.
+    limit = today + timedelta(days=1)
+    past: list[date] = []
+    for candidate in candidates:
+        if candidate > limit:
+            # A date without a year was read as this year; it was last year.
+            try:
+                candidate = candidate.replace(year=candidate.year - 1)
+            except ValueError:
+                continue
+        if candidate <= limit:
+            past.append(min(candidate, today))
+    return max(past) if past else None
+
+
 def _from_timestamp(raw: Any) -> datetime | None:
     """Return a local datetime from an epoch timestamp."""
     try:
@@ -61,7 +99,10 @@ def _from_timestamp(raw: Any) -> datetime | None:
 
 
 def build_delivery(
-    item: dict[str, Any], carrier_codes: dict[str, Any], entry_id: str
+    item: dict[str, Any],
+    carrier_codes: dict[str, Any],
+    entry_id: str,
+    today: date | None = None,
 ) -> dict[str, Any]:
     """Turn one delivery from the API into the shape the card renders."""
     status_code = item.get("status_code")
@@ -79,6 +120,12 @@ def build_delivery(
         expected_time = _clock(item.get("date_expected"))
         expected_time_end = _clock(item.get("date_expected_end"))
 
+    # The API has no delivered-on field; the latest event of a delivered
+    # parcel is the delivery itself.
+    delivered_date = None
+    if status_code == 0:
+        delivered_date = _past_date(latest.get("date"), today or dt_util.now().date())
+
     carrier_code = item.get("carrier_code")
     return {
         "entry_id": entry_id,
@@ -91,6 +138,7 @@ def build_delivery(
         "expected_date": expected_date.isoformat() if expected_date else None,
         "expected_time": expected_time,
         "expected_time_end": expected_time_end,
+        "delivered_date": delivered_date.isoformat() if delivered_date else None,
         "event": latest.get("event") or None,
         "event_date": latest.get("date") or None,
         "event_location": latest.get("location") or None,
@@ -123,19 +171,20 @@ def websocket_deliveries(
         )
         return
 
+    today = dt_util.now().date()
     deliveries: list[dict[str, Any]] = []
     for entry in entries:
         data = entry.runtime_data.data or {}
         carrier_codes = data.get("carrier_codes") or {}
         deliveries.extend(
-            build_delivery(item, carrier_codes, entry.entry_id)
+            build_delivery(item, carrier_codes, entry.entry_id, today)
             for item in data.get("deliveries") or []
             if isinstance(item, dict)
         )
 
     connection.send_result(
         msg["id"],
-        {"deliveries": deliveries, "today": dt_util.now().date().isoformat()},
+        {"deliveries": deliveries, "today": today.isoformat()},
     )
 
 
