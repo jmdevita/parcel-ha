@@ -22,12 +22,25 @@ const STATUS = {
 };
 
 const STYLE = `
-  :host { display: block; }
-  ha-card { padding: 16px; }
+  :host { display: block; height: 100%; }
+  ha-card {
+    padding: 16px; height: 100%; box-sizing: border-box; overflow: hidden;
+    display: flex; flex-direction: column; container-type: inline-size;
+  }
   .header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   .title { font-size: 1.25rem; font-weight: 500; color: var(--primary-text-color); }
   .summary { font-size: 0.875rem; color: var(--secondary-text-color); margin-top: 2px; }
-  .list { margin-top: 8px; }
+  .list { margin-top: 8px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  .when { display: none; }
+  @container (max-width: 300px) {
+    .chip-time { display: none; }
+    .when { display: block; }
+    .row { column-gap: 8px; }
+  }
+  @container (max-width: 240px) {
+    .row { grid-template-columns: 24px minmax(0, 1fr); }
+    .chip { grid-column: 2; justify-self: start; margin-top: 4px; }
+  }
   .row {
     display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 12px;
     align-items: center; padding: 10px 0; border-top: 1px solid var(--divider-color);
@@ -48,13 +61,13 @@ const STYLE = `
   .tone-neutral .chip { background: color-mix(in srgb, var(--secondary-text-color) 10%, transparent); }
   .delivered .name { color: var(--secondary-text-color); font-weight: 400; }
   .details {
-    grid-column: 2 / 4; margin-top: 8px; font-size: 0.875rem; color: var(--secondary-text-color);
+    grid-column: 2 / -1; margin-top: 8px; font-size: 0.875rem; color: var(--secondary-text-color);
     display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px;
   }
   .details dt { margin: 0; }
   .details dd { margin: 0; color: var(--primary-text-color); overflow-wrap: anywhere; user-select: text; }
   .message { padding: 16px 0 4px; color: var(--secondary-text-color); font-size: 0.875rem; }
-  .more { padding-top: 8px; font-size: 0.875rem; color: var(--secondary-text-color); border-top: 1px solid var(--divider-color); }
+  .more { flex: none; padding-top: 8px; font-size: 0.875rem; color: var(--secondary-text-color); border-top: 1px solid var(--divider-color); }
 `;
 
 function el(tag, className, text) {
@@ -193,23 +206,38 @@ class ParcelAppCard extends HTMLElement {
     return new Intl.DateTimeFormat(this._language(), { hour: "numeric", minute: "2-digit" }).format(date);
   }
 
-  _eta(item) {
-    if (!item.expected_date) return null;
-    let text = this._formatDay(item.expected_date);
-    if (item.expected_time && item.expected_time_end) {
-      text += `, ${this._formatTime(item.expected_time)} – ${this._formatTime(item.expected_time_end)}`;
-    } else if (item.expected_time && item.expected_time !== "00:00") {
-      text += `, ${this._formatTime(item.expected_time)}`;
+  _etaTime(item) {
+    if (!item.expected_date || !item.expected_time) return null;
+    if (item.expected_time_end) {
+      return `${this._formatTime(item.expected_time)} – ${this._formatTime(item.expected_time_end)}`;
     }
-    return text;
+    return item.expected_time !== "00:00" ? this._formatTime(item.expected_time) : null;
   }
 
-  _chipText(item, status) {
-    if (["exception", "failed_attempt", "not_found", "frozen", "delivered"].includes(item.status)) {
-      return status.label;
+  _eta(item) {
+    if (!item.expected_date) return null;
+    const time = this._etaTime(item);
+    const day = this._formatDay(item.expected_date);
+    return time ? `${day}, ${time}` : day;
+  }
+
+  // Whether the chip shows the expected date (true) or a status label (false).
+  _chipShowsEta(item) {
+    return (
+      !["exception", "failed_attempt", "not_found", "frozen", "delivered", "pickup"].includes(item.status) &&
+      Boolean(item.expected_date)
+    );
+  }
+
+  _chip(item, status) {
+    if (!this._chipShowsEta(item)) {
+      return el("span", "chip", item.status === "pickup" ? "Pick up" : status.label);
     }
-    if (item.status === "pickup") return "Pick up";
-    return this._eta(item) || status.label;
+    const chip = el("span", "chip", this._formatDay(item.expected_date));
+    const time = this._etaTime(item);
+    // The time moves to its own line under the name when the card is narrow.
+    if (time) chip.append(el("span", "chip-time", `, ${time}`));
+    return chip;
   }
 
   _row(item) {
@@ -236,9 +264,12 @@ class ParcelAppCard extends HTMLElement {
     text.append(el("div", "name", item.description || item.tracking_number || "Parcel"));
     const sub = [item.carrier, item.event || status.label].filter(Boolean).join(" · ");
     text.append(el("div", "sub", sub));
+    if (this._chipShowsEta(item) && this._etaTime(item)) {
+      text.append(el("div", "sub when", this._etaTime(item)));
+    }
     row.append(text);
 
-    row.append(el("span", "chip", this._chipText(item, status)));
+    row.append(this._chip(item, status));
 
     if (open) {
       const details = el("dl", "details");
