@@ -79,3 +79,23 @@ async def test_add_parcel_postcode_in_call_wins_over_default(hass, aioclient_moc
         postcode="50667",
     )
     assert payload["postcode"] == "50667"
+
+
+@pytest.mark.asyncio
+async def test_add_parcel_blank_extra_fields_are_left_out(hass, aioclient_mock):
+    """Whitespace-only postcode and email are not sent."""
+    payload = await _call_add(hass, aioclient_mock, postcode="   ", email="  ")
+    assert "postcode" not in payload
+    assert "email" not in payload
+
+
+@pytest.mark.asyncio
+async def test_add_parcel_blank_postcode_falls_back_to_default(hass, aioclient_mock):
+    """A blank postcode in the call does not block the default from the options."""
+    payload = await _call_add(
+        hass,
+        aioclient_mock,
+        options={"default_postcode": "10115"},
+        postcode="   ",
+    )
+    assert payload["postcode"] == "10115"

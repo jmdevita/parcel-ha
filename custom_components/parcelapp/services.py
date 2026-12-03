@@ -294,9 +294,11 @@ async def async_register_services(hass: HomeAssistant):
         }
         # Some carriers (e.g. DPD Germany, PostNL) need a postcode, some services
         # (e.g. Apple Store) an email; the API records them only where required.
+        # A blank value (e.g. a template that renders empty) counts as not set.
         for key in (POSTCODE, EMAIL):
-            if call.data.get(key):
-                payload[key] = str(call.data[key]).strip()
+            value = str(call.data.get(key) or "").strip()
+            if value:
+                payload[key] = value
         # Without a postcode in the call, use the one set in the integration's
         # options. The API records it only for carriers that need it.
         if POSTCODE not in payload:
