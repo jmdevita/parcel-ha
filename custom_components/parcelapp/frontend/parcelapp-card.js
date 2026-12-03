@@ -32,15 +32,6 @@ const STYLE = `
   .summary { font-size: 0.875rem; color: var(--secondary-text-color); margin-top: 2px; }
   .list { margin-top: 8px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
   .when { display: none; }
-  @container (max-width: 300px) {
-    .chip-time { display: none; }
-    .when { display: block; }
-    .row { column-gap: 8px; }
-  }
-  @container (max-width: 240px) {
-    .row { grid-template-columns: 24px minmax(0, 1fr); }
-    .chip { grid-column: 2; justify-self: start; margin-top: 4px; }
-  }
   .row {
     display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 12px;
     align-items: center; padding: 10px 0; border-top: 1px solid var(--divider-color);
@@ -68,6 +59,16 @@ const STYLE = `
   .details dd { margin: 0; color: var(--primary-text-color); overflow-wrap: anywhere; user-select: text; }
   .message { padding: 16px 0 4px; color: var(--secondary-text-color); font-size: 0.875rem; }
   .more { flex: none; padding-top: 8px; font-size: 0.875rem; color: var(--secondary-text-color); border-top: 1px solid var(--divider-color); }
+  /* Keep these last so they override the base rules above. */
+  @container (max-width: 300px) {
+    .chip-time { display: none; }
+    .when { display: block; }
+    .row { column-gap: 8px; }
+  }
+  @container (max-width: 240px) {
+    .row { grid-template-columns: 24px minmax(0, 1fr); }
+    .chip { grid-column: 2; justify-self: start; margin-top: 4px; }
+  }
 `;
 
 function el(tag, className, text) {
