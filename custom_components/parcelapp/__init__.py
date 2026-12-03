@@ -9,7 +9,9 @@ from homeassistant.helpers import config_validation as cv, device_registry as dr
 
 from .const import DOMAIN
 from .coordinator import ParcelConfigEntry, ParcelUpdateCoordinator
+from .frontend import async_register_frontend
 from .services import async_register_services
+from .websocket_api import async_register_websocket
 
 PLATFORMS = [Platform.SENSOR]
 _LOGGER = logging.getLogger(__name__)
@@ -22,6 +24,8 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     # Store integration data in hass.data
     hass.data[DOMAIN] = {}
     await async_register_services(hass)
+    async_register_websocket(hass)
+    await async_register_frontend(hass)
 
     return True
 

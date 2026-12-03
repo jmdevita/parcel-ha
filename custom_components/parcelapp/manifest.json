@@ -1,8 +1,10 @@
 {
     "domain": "parcelapp",
     "name": "Parcel App",
+    "after_dependencies": ["frontend"],
     "codeowners": ["@jmdevita","@PineappleEmperor"],
     "config_flow": true,
+    "dependencies": ["http", "websocket_api"],
     "documentation": "https://github.com/jmdevita/parcel-ha/blob/main/README.md",
     "integration_type": "hub",
     "iot_class": "cloud_polling",
