@@ -34,10 +34,10 @@ const STYLE = `
   .when { display: none; }
   .row {
     display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 12px;
-    align-items: center; padding: 10px 0; border-top: 1px solid var(--divider-color);
-    cursor: pointer; background: none; border-left: 0; border-right: 0; border-bottom: 0;
+    align-items: center; padding: 10px 0; cursor: pointer; background: none; border: 0;
     width: 100%; text-align: left; font: inherit; color: inherit;
   }
+  .item { border-top: 1px solid var(--divider-color); }
   .row:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; border-radius: 4px; }
   .name { font-weight: 500; color: var(--primary-text-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sub { font-size: 0.875rem; color: var(--secondary-text-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -51,12 +51,26 @@ const STYLE = `
   .chip { color: var(--tone); background: color-mix(in srgb, var(--tone) 14%, transparent); }
   .tone-neutral .chip { background: color-mix(in srgb, var(--secondary-text-color) 10%, transparent); }
   .delivered .name { color: var(--secondary-text-color); font-weight: 400; }
-  .details {
-    grid-column: 2 / -1; margin-top: 8px; font-size: 0.875rem; color: var(--secondary-text-color);
-    display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px;
+  .details { padding: 0 0 12px; font-size: 0.875rem; color: var(--secondary-text-color); }
+  .details .event { color: var(--primary-text-color); overflow-wrap: anywhere; }
+  .details .meta { overflow-wrap: anywhere; }
+  .tracking {
+    display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 2px 4px 2px 10px;
+    border-radius: 8px; background: color-mix(in srgb, var(--secondary-text-color) 10%, transparent);
   }
-  .details dt { margin: 0; }
-  .details dd { margin: 0; color: var(--primary-text-color); overflow-wrap: anywhere; user-select: text; }
+  .tracking .number {
+    flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-family: var(--code-font-family, ui-monospace, monospace); font-size: 0.8125rem;
+    color: var(--primary-text-color); user-select: all;
+  }
+  .copy {
+    flex: none; display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
+    background: none; color: var(--secondary-text-color); cursor: pointer;
+  }
+  .copy:focus-visible { outline: 2px solid var(--primary-color); }
+  .copy ha-icon { --mdc-icon-size: 18px; color: inherit; }
+  .copy.done { color: var(--success-color, #43a047); }
   .message { padding: 16px 0 4px; color: var(--secondary-text-color); font-size: 0.875rem; }
   .more { flex: none; padding-top: 8px; font-size: 0.875rem; color: var(--secondary-text-color); border-top: 1px solid var(--divider-color); }
   /* Keep these last so they override the base rules above. */
@@ -95,6 +109,8 @@ class ParcelAppCard extends HTMLElement {
     this._open = new Set();
     this._timer = null;
     this._loading = false;
+    this._copied = null;
+    this._copiedTimer = null;
   }
 
   static getStubConfig() {
@@ -142,6 +158,7 @@ class ParcelAppCard extends HTMLElement {
 
   disconnectedCallback() {
     window.clearInterval(this._timer);
+    window.clearTimeout(this._copiedTimer);
     this._timer = null;
   }
 
@@ -241,16 +258,84 @@ class ParcelAppCard extends HTMLElement {
     return chip;
   }
 
+  _copyWithSelection(text) {
+    // Fallback for plain http, where the clipboard API is not available.
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    this.shadowRoot.append(area);
+    area.select();
+    let copied = false;
+    try {
+      copied = document.execCommand("copy");
+    } catch (err) {
+      copied = false;
+    }
+    area.remove();
+    return copied;
+  }
+
+  async _copy(key, text) {
+    let copied = false;
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      } catch (err) {
+        copied = false;
+      }
+    }
+    if (!copied) copied = this._copyWithSelection(text);
+    // If the browser refuses both, the number can still be selected by hand.
+    if (!copied) return;
+    this._copied = key;
+    this._render();
+    window.clearTimeout(this._copiedTimer);
+    this._copiedTimer = window.setTimeout(() => {
+      this._copied = null;
+      this._render();
+    }, 1500);
+  }
+
+  _details(item, status, key) {
+    const details = el("div", "details");
+    if (item.event) details.append(el("div", "event", item.event));
+    const meta = [item.event_location, item.event_date].filter(Boolean).join(" · ");
+    if (meta) details.append(el("div", "meta", meta));
+    // The chip shows a status label for these, so the date would be lost.
+    if (!this._chipShowsEta(item) && this._eta(item) && item.status !== "delivered") {
+      details.append(el("div", "meta", `Expected ${this._eta(item)}`));
+    }
+    if (item.tracking_number) {
+      const copied = this._copied === key;
+      const box = el("div", "tracking");
+      box.append(el("span", "number", item.tracking_number));
+      const button = el("button", `copy${copied ? " done" : ""}`);
+      button.type = "button";
+      button.setAttribute("aria-label", copied ? "Copied" : "Copy tracking number");
+      button.title = copied ? "Copied" : "Copy tracking number";
+      const icon = document.createElement("ha-icon");
+      icon.setAttribute("icon", copied ? "mdi:check" : "mdi:content-copy");
+      button.append(icon);
+      button.addEventListener("click", () => this._copy(key, item.tracking_number));
+      box.append(button);
+      details.append(box);
+    }
+    if (!details.childElementCount) details.append(el("div", "meta", status.label));
+    return details;
+  }
+
   _row(item) {
     const status = STATUS[item.status] || STATUS.unknown;
     const key = `${item.entry_id}|${item.carrier_code}|${item.tracking_number}`;
     const open = this._open.has(key);
 
-    const row = el("button", `row tone-${status.tone}${item.status === "delivered" ? " delivered" : ""}`);
+    const wrapper = el("div", `item tone-${status.tone}${item.status === "delivered" ? " delivered" : ""}`);
+    const row = el("button", "row");
     row.type = "button";
     row.setAttribute("aria-expanded", String(open));
     row.addEventListener("click", () => {
-      if (window.getSelection && String(window.getSelection())) return;
       if (open) this._open.delete(key);
       else this._open.add(key);
       this._render();
@@ -263,29 +348,18 @@ class ParcelAppCard extends HTMLElement {
     const text = el("div");
     text.style.minWidth = "0";
     text.append(el("div", "name", item.description || item.tracking_number || "Parcel"));
-    const sub = [item.carrier, item.event || status.label].filter(Boolean).join(" · ");
-    text.append(el("div", "sub", sub));
+    // Opened, the latest event moves into the details, so the line shows the status.
+    const second = open ? status.label : item.event || status.label;
+    text.append(el("div", "sub", [item.carrier, second].filter(Boolean).join(" · ")));
     if (this._chipShowsEta(item) && this._etaTime(item)) {
       text.append(el("div", "sub when", this._etaTime(item)));
     }
     row.append(text);
-
     row.append(this._chip(item, status));
+    wrapper.append(row);
 
-    if (open) {
-      const details = el("dl", "details");
-      const add = (label, value) => {
-        if (!value) return;
-        details.append(el("dt", null, label), el("dd", null, value));
-      };
-      add("Status", status.label);
-      add("Expected", this._eta(item));
-      add("Carrier", item.carrier || item.carrier_code);
-      add("Tracking", item.tracking_number);
-      add("Last update", [item.event, item.event_location, item.event_date].filter(Boolean).join(" · "));
-      row.append(details);
-    }
-    return row;
+    if (open) wrapper.append(this._details(item, status, key));
+    return wrapper;
   }
 
   _render() {
