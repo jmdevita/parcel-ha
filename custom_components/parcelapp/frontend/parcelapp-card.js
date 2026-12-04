@@ -52,6 +52,8 @@ const STYLE = `
   .row:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; border-radius: 4px; }
   .name { font-weight: 500; color: var(--primary-text-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sub { font-size: 0.875rem; color: var(--secondary-text-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .place { display: flex; align-items: center; gap: 4px; }
+  .place span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .chip { font-size: 0.75rem; padding: 2px 8px; border-radius: 12px; white-space: nowrap; }
   .tone-success { --tone: var(--success-color, #43a047); }
   .tone-warning { --tone: var(--warning-color, #ffa600); }
@@ -80,6 +82,7 @@ const STYLE = `
     background: none; color: var(--secondary-text-color); cursor: pointer;
   }
   .copy:focus-visible { outline: 2px solid var(--primary-color); }
+  .place ha-icon { flex: none; --mdc-icon-size: 16px; color: inherit; opacity: 0.7; }
   .copy ha-icon { --mdc-icon-size: 18px; color: inherit; }
   .copy.done { color: var(--success-color, #43a047); }
   .message { padding: 16px 0 4px; color: var(--secondary-text-color); font-size: 0.875rem; }
@@ -186,7 +189,8 @@ class ParcelAppCard extends HTMLElement {
 
   getCardSize() {
     const count = this._data ? this._visible().length : 3;
-    return Math.max(2, 1 + count);
+    // Rows are up to three lines tall, so each takes about a unit and a half.
+    return Math.max(2, 1 + Math.ceil(count * 1.5));
   }
 
   getGridOptions() {
@@ -346,8 +350,8 @@ class ParcelAppCard extends HTMLElement {
   _details(item, status, key) {
     const details = el("div", "details");
     if (item.event) details.append(el("div", "event", item.event));
-    const meta = [item.event_location, item.event_date].filter(Boolean).join(" · ");
-    if (meta) details.append(el("div", "meta", meta));
+    // The location is already on the row itself.
+    if (item.event_date) details.append(el("div", "meta", item.event_date));
     // The chip shows a status label for these, so the date would be lost.
     if (!this._chipShowsEta(item) && this._eta(item) && item.status !== "delivered") {
       details.append(el("div", "meta", `Expected ${this._eta(item)}`));
@@ -396,6 +400,13 @@ class ParcelAppCard extends HTMLElement {
     // Opened, the latest event moves into the details, so the line shows the status.
     const second = open ? status.label : item.event || status.label;
     text.append(el("div", "sub", [item.carrier, second].filter(Boolean).join(" · ")));
+    if (item.event_location) {
+      const place = el("div", "sub place");
+      const pin = document.createElement("ha-icon");
+      pin.setAttribute("icon", "mdi:map-marker-outline");
+      place.append(pin, el("span", "", item.event_location));
+      text.append(place);
+    }
     if (this._chipShowsEta(item) && this._etaTime(item)) {
       text.append(el("div", "sub when", this._etaTime(item)));
     }

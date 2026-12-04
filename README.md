@@ -121,7 +121,7 @@ The raw data sensor is disabled by default and has to be enabled. To do so, in t
 
 ## Dashboard Card
 
-The integration ships its own dashboard card, so no extra HACS frontend plugins or templates are needed. It lists every parcel with its carrier, latest event and expected delivery, and puts parcels that need attention first. Click a parcel to see its tracking number and last update.
+The integration ships its own dashboard card, so no extra HACS frontend plugins or templates are needed. It lists every parcel with its carrier, latest event, last known location and expected delivery, and puts parcels that need attention first. Click a parcel to see its tracking number and last update.
 
 Add it from the dashboard editor (**Add card** > search for "Parcel card"), or in YAML:
 
