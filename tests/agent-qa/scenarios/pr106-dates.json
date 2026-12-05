@@ -7,8 +7,13 @@
       "status_code": 2,
       "tracking_number": "3SABCD0000001",
       "events": [
-        {"event": "Sorted", "date": "{{now-2d|%d.%m.%Y %H:%M}}", "location": "Utrecht"}
-      ]
+        {
+          "event": "Sorted",
+          "date": "{{now-2d|%d.%m.%Y %H:%M}}",
+          "location": "Utrecht"
+        }
+      ],
+      "qa_expect": "Not a guess (date_guessed false). The card shows a day-and-month date two days ago with the time, not the carrier's raw text."
     },
     {
       "carrier_code": "usps",
@@ -16,8 +21,13 @@
       "status_code": 2,
       "tracking_number": "9400100000000000000001",
       "events": [
-        {"event": "In transit", "date": "{{now-3d|%m/%d/%Y %I:%M %p}}", "location": "Chicago, IL"}
-      ]
+        {
+          "event": "In transit",
+          "date": "{{now-3d|%m/%d/%Y %I:%M %p}}",
+          "location": "Chicago, IL"
+        }
+      ],
+      "qa_expect": "Not a guess (date_guessed false), read month-first. The card shows a day-and-month date three days ago with the time, not the carrier's raw text."
     },
     {
       "carrier_code": "auspost",
@@ -25,8 +35,13 @@
       "status_code": 1,
       "tracking_number": "AP0000000000003",
       "events": [
-        {"event": "Held at depot", "date": "04.11.2026 09:15", "location": "Melbourne, VIC"}
-      ]
+        {
+          "event": "Held at depot",
+          "date": "04.11.2026 09:15",
+          "location": "Melbourne, VIC"
+        }
+      ],
+      "qa_expect": "A guess: date_guessed true, read as 4 Nov 2026 (the reading closest to now). The card shows the carrier's text 04.11.2026 09:15."
     },
     {
       "carrier_code": "cainiao",
@@ -34,7 +49,11 @@
       "status_code": 2,
       "tracking_number": "LP00000000000004",
       "events": [
-        {"event": "Departed origin", "date": "{{now-1h|%Y-%m-%d %H:%M:%S}} GMT+8", "location": "Guangzhou"}
+        {
+          "event": "Departed origin",
+          "date": "{{now-1h|%Y-%m-%d %H:%M:%S}} GMT+8",
+          "location": "Guangzhou"
+        }
       ]
     },
     {
@@ -43,8 +62,13 @@
       "status_code": 1,
       "tracking_number": "JD0000000000000005",
       "events": [
-        {"event": "Shipment information received", "date": "{{now-10d|%Y-%m-%dT%H:%M:%SZ}}", "location": "Leipzig"}
-      ]
+        {
+          "event": "Shipment information received",
+          "date": "{{now-10d|%Y-%m-%dT%H:%M:%SZ}}",
+          "location": "Leipzig"
+        }
+      ],
+      "qa_expect": "Not a guess. The card shows a day-and-month date ten days ago, not an empty date and not the raw ISO text."
     },
     {
       "carrier_code": "royalmail",
@@ -54,7 +78,11 @@
       "date_expected": "{{now+1h|%Y-%m-%dT%H:%M:00Z}}",
       "date_expected_end": "{{now+3h|%Y-%m-%dT%H:%M:00Z}}",
       "events": [
-        {"event": "Out for delivery", "date": "{{now-30m|%d/%m/%Y %H:%M}}", "location": "London"}
+        {
+          "event": "Out for delivery",
+          "date": "{{now-30m|%d/%m/%Y %H:%M}}",
+          "location": "London"
+        }
       ]
     },
     {
@@ -63,8 +91,40 @@
       "status_code": 0,
       "tracking_number": "1Z999AA10000000007",
       "events": [
-        {"event": "Delivered", "date": "{{now-5h|%Y-%m-%dT%H:%M:%SZ}}", "location": "Front door"}
+        {
+          "event": "Delivered",
+          "date": "{{now-5h|%Y-%m-%dT%H:%M:%SZ}}",
+          "location": "Front door"
+        }
       ]
+    },
+    {
+      "carrier_code": "auspost",
+      "description": "Ambiguous dotted date on a parcel in transit: 3 Aug or 8 Mar 2025, neither recent (a guess)",
+      "status_code": 2,
+      "tracking_number": "AP0000000000008",
+      "events": [
+        {
+          "event": "In transit",
+          "date": "03.08.2025 10:20",
+          "location": "Sydney, NSW"
+        }
+      ],
+      "qa_expect": "A guess: date_guessed true, read as 3 Aug 2025 (the reading closest to now). The card shows the carrier's text 03.08.2025 10:20."
+    },
+    {
+      "carrier_code": "postnl",
+      "description": "Event more than six months old, day-first and unambiguous (day 15)",
+      "status_code": 2,
+      "tracking_number": "3SABCD0000009",
+      "events": [
+        {
+          "event": "Sorted",
+          "date": "15.03.2025 14:00",
+          "location": "Utrecht"
+        }
+      ],
+      "qa_expect": "Not a guess (date_guessed false), 15 Mar 2025. The card shows a full numeric date with the year in the profile's order, then the time: 15/03/2025 for DMY, 3/15/2025 or 03/15/2025 for MDY, 2025/3/15 or 2025/03/15 for YMD."
     }
   ]
 }

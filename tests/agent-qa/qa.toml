@@ -17,6 +17,10 @@ unit_system = "metric"
 # that reads the host clock instead of HA's zone shows up as a wrong date.
 
 [ha.env]
+# These only work because the integration reads them: const.py takes its API and
+# web base URLs from them (defaulting to the real hosts) and services.py builds
+# its URLs from those. Without that change HA calls the real API, which the
+# test network blocks.
 PARCELAPP_API_BASE = "http://fake-parcel:8090"
 PARCELAPP_WEB_BASE = "http://fake-parcel:8090"
 
@@ -36,9 +40,10 @@ module = "tests/agent-qa/qa_plugin.py"
 
 [agent]
 watch = ["custom_components/parcelapp", "README.md"]
-max_steps = 40
+max_steps = 50
 scenarios = [
-    "an event date that is ambiguous between day-first and month-first",
+    { situation = "an event date that is ambiguous between day-first and month-first: both numbers are 12 or below and differ, like 03.08.2025", expect = "when neither reading is in the last two weeks, the sensor marks it date_guessed and the card shows the carrier's own text; a date like 27.08.2026 or 12/25/2026 is not ambiguous and is never a guess" },
+    { situation = "an event more than about six months old", expect = "the card shows a full numeric date with the year, in the profile's date order (DMY, MDY or YMD)" },
     "a parcel expected today, tomorrow and yesterday in HA's time zone",
     "an expected delivery window (date_expected with date_expected_end)",
     "no parcels at all",
