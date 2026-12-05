@@ -1,6 +1,6 @@
 """Integration for Parcel tracking sensor."""
 
-from datetime import datetime, timedelta, date
+from datetime import datetime, timedelta
 import logging
 from typing import Any
 
@@ -11,6 +11,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
 
 from .const import (
     DOMAIN,
@@ -232,7 +233,7 @@ class ActiveShipment(CoordinatorEntity, RestoreEntity, SensorEntity):
         active_shipments = []
         traceable_active_shipments = []
         delivered_today_shipments = []
-        today = date.today()
+        today = dt_util.now().date()
 
         if parcel_api_data["deliveries"] == []:
             self._attr_state = 0

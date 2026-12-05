@@ -44,6 +44,11 @@ def _iso(raw, now=NOW):
         ("March  31 2026  10:33", "2026-03-31T10:33:00"),
         ("15:51 04.12.2026", "2026-12-04T15:51:00"),
         ("04/12/26", "2026-12-04"),
+        # Dotted without a year, German style included
+        ("04.12 15:51", "2026-12-04T15:51:00"),
+        ("25.11 10:00", "2026-11-25T10:00:00"),
+        ("25.11.", "2026-11-25"),
+        ("4.12. 15:51", "2026-12-04T15:51:00"),
         ("2026/12/04 15:51", "2026-12-04T15:51:00"),
         # Already ISO
         ("2026-12-04 15:51:00", "2026-12-04T15:51:00"),
@@ -124,6 +129,24 @@ def test_parcel_order_from_the_latest_event():
     )
     assert [d.value for d in dates] == [date(2026, 12, 3), date(2026, 1, 12)]
     assert not any(d.guessed for d in dates)
+
+
+def test_parcel_order_only_from_the_latest_event():
+    """An older event isn't assumed recent when the latest has a month name."""
+    dates = read_event_dates(
+        [
+            {"date": "December 5 08:00"},
+            {"date": "03.12.2026"},
+            {"date": "11.03.2026"},
+        ],
+        NOW,
+    )
+    assert dates[0].value == datetime(2026, 12, 5, 8, 0)
+    # Read alone, 03.12 is still 3 Dec: only that reading is recent
+    assert dates[1].value == date(2026, 12, 3)
+    assert not dates[1].guessed
+    # It doesn't settle the order for the rest
+    assert dates[2].guessed
 
 
 def test_parcel_with_conflicting_orders_reads_each_event_alone():

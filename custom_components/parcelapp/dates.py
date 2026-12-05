@@ -121,11 +121,29 @@ def _ambiguous(text: str) -> bool:
     return first != second and first <= 12 and second <= 12
 
 
+def _slash_yearless(text: str) -> str:
+    """Write a dotted day and month without a year with a slash instead.
+
+    dateutil reads ``25.11`` as a decimal number rather than a date, so
+    ``25.11 10:00`` and the German ``25.11.`` would not read at all.
+    ``25/11`` reads the same way round as ``25.11`` does.
+    """
+    match = _NUMERIC.search(text)
+    if match is None or match.group(3) is not None or "." not in match.group(0):
+        return text
+    first, second = int(match.group(1)), int(match.group(2))
+    # Not a day and a month (15.51 is a time).
+    if max(first, second) > 31 or min(first, second) > 12 or 0 in (first, second):
+        return text
+    return f"{text[:match.start()]}{first}/{second}{text[match.end():]}"
+
+
 def _probe(text: str, dayfirst: bool) -> tuple[datetime, datetime] | None:
     """Parse a date twice with different defaults, or None if it isn't a date.
 
     Fields that differ between the two results were missing from the text.
     """
+    text = _slash_yearless(text)
     try:
         probe_a = parse(text, dayfirst=dayfirst, fuzzy=True, ignoretz=True, default=_PROBE_A)
         probe_b = parse(text, dayfirst=dayfirst, fuzzy=True, ignoretz=True, default=_PROBE_B)
@@ -227,8 +245,9 @@ def read_event_dates(
 
     A carrier writes all of a parcel's dates the same way round, so one
     event settles the order for the rest: first an event whose day is over 12,
-    otherwise the latest event when only one of its readings is recent. If the
-    events disagree (a parcel handed between carriers), each is read on its own.
+    otherwise the latest event (the first one with a date) when it can be read
+    either way and only one of its readings is recent. If the events disagree
+    (a parcel handed between carriers), each is read on its own.
 
     The recent rule assumes the latest event is recent. That's wrong for a
     parcel with no updates for weeks, whose old date may read as recent the
@@ -247,8 +266,17 @@ def read_event_dates(
     if len(orders) == 1:
         dayfirst = orders.pop()
     elif not orders:
-        latest = next((text for text in texts if text and _ambiguous(text)), None)
-        dayfirst = _recent_order(latest, now) if latest and recent else None
+        # Only the latest event can be assumed recent, so an older one doesn't
+        # stand in for it when the latest has a month name.
+        latest = next(
+            (text for text in texts if text and _probe(text, True) is not None),
+            None,
+        )
+        dayfirst = (
+            _recent_order(latest, now)
+            if latest and recent and _ambiguous(latest)
+            else None
+        )
     else:
         dayfirst = None
     return [read_event_date(text, dayfirst, now, recent) for text in texts]
