@@ -73,6 +73,20 @@ def load_scenario(name: str) -> list:
     return data["deliveries"] if isinstance(data, dict) else data
 
 
+def split_expectations(deliveries: list) -> tuple[list, list]:
+    """A scenario's deliveries may carry "qa_expect": what the integration should
+    show for that parcel. The API never serves it; the agent gets it instead."""
+    served, expected = [], []
+    for item in deliveries:
+        item = dict(item)
+        expect = item.pop("qa_expect", None)
+        served.append(item)
+        if expect:
+            expected.append({"tracking_number": item.get("tracking_number"),
+                             "description": item.get("description"), "expect": expect})
+    return served, expected
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "FakeParcel/1"
 
@@ -163,11 +177,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"ok": True, "count": len(deliveries)})
             if path.startswith("/_admin/scenario/"):
                 name = path.rsplit("/", 1)[1]
-                deliveries = render(load_scenario(name))
+                deliveries, expected = split_expectations(render(load_scenario(name)))
                 with _lock:
                     _state["deliveries"] = deliveries
                     _state["scenario"] = name
-                return self._send(200, {"ok": True, "scenario": name, "count": len(deliveries)})
+                return self._send(200, {"ok": True, "scenario": name, "count": len(deliveries),
+                                        "expected": expected})
             if path == "/_admin/fail":
                 # {"status": 429} makes every API call fail; {"status": null} clears it
                 with _lock:
