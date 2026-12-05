@@ -63,7 +63,7 @@ def build_delivery(
         if today is not None:
             now = datetime.combine(today, now.time())
     today = today or now.date()
-    dates = read_event_dates(events, now)
+    dates = read_event_dates(events, now, frozen=status_code == 1)
     latest_date = dates[0] if dates else None
 
     start = _from_timestamp(item.get("timestamp_expected"))

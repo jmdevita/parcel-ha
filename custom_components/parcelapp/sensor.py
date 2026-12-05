@@ -131,7 +131,9 @@ class RecentShipment(CoordinatorEntity, RestoreEntity, SensorEntity):
                 timestamp_expected_end = None
             try:
                 data[0]["events"][0]["date"]
-                latest = latest_event_date(data[0]["events"])
+                latest = latest_event_date(
+                    data[0]["events"], frozen=data[0].get("status_code") == 1
+                )
                 event_date = latest.day if latest else None
             except (KeyError, IndexError, TypeError):
                 event_date = "Unknown"
@@ -264,7 +266,9 @@ class ActiveShipment(CoordinatorEntity, RestoreEntity, SensorEntity):
                     date_expected = expected_day(item["date_expected"])
                 elif status_code in [0, 3]:
                     latest = latest_event_date(events)
-                    date_expected = latest.day if latest else None
+                    # A carrier in a timezone ahead can already be on
+                    # tomorrow; that delivery happened today here.
+                    date_expected = min(latest.day, today) if latest else None
                 else:
                     date_expected = None
                 date_expected_end = expected_day(item.get("date_expected_end"))
@@ -396,7 +400,10 @@ class ActiveShipment(CoordinatorEntity, RestoreEntity, SensorEntity):
                     event = "Unknown"
                 try:
                     next_traceable_shipment.events[0]["date"]
-                    latest = latest_event_date(next_traceable_shipment.events)
+                    latest = latest_event_date(
+                        next_traceable_shipment.events,
+                        frozen=next_traceable_shipment.status_code == 1,
+                    )
                     event_date = latest.day if latest else None
                 except KeyError:
                     event_date = "Unknown"
@@ -622,7 +629,7 @@ class RawShipmentData(CoordinatorEntity, RestoreEntity, SensorEntity):
         self.async_write_ha_state()
 
 
-def normalize_deliveries(deliveries):
+def normalize_deliveries(deliveries, now=None):
     """Return a copy of the deliveries with each event date in ISO 8601.
 
     The carrier's original string is kept in ``date_raw``. Events whose date
@@ -639,7 +646,9 @@ def normalize_deliveries(deliveries):
         delivery = dict(delivery)
         events = delivery.get("events")
         if isinstance(events, list):
-            dates = read_event_dates(events)
+            dates = read_event_dates(
+                events, now, frozen=delivery.get("status_code") == 1
+            )
             delivery["events"] = [
                 {
                     **event,

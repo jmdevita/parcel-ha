@@ -1,7 +1,7 @@
 """Tests for the websocket API and frontend registration behind the card."""
 
 import json
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import pytest
@@ -154,6 +154,7 @@ def test_build_delivery_delivered_tomorrow_counts_as_today():
         {},
         "e",
         date(2026, 12, 2),
+        datetime(2026, 12, 2, 9, 0),
     )
     assert result["delivered_date"] == "2026-12-02"
 

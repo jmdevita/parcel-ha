@@ -289,7 +289,8 @@ class ParcelAppCard extends HTMLElement {
     if (diff > 1 && diff < 7) {
       return new Intl.DateTimeFormat(this._language(this._locale().date_format), { weekday: "short" }).format(date);
     }
-    if (iso.slice(0, 4) !== this._data.today.slice(0, 4)) return this._formatNumeric(date);
+    // "4 Dec" has no year, so dates more than about six months away get one.
+    if (Math.abs(diff) > 182) return this._formatNumeric(date);
     return this._formatShort(date);
   }
 
@@ -306,7 +307,9 @@ class ParcelAppCard extends HTMLElement {
   _eventWhen(item) {
     if (!item.event_at) return item.event_date || null;
     const day = this._formatDay(item.event_at.slice(0, 10));
-    return item.event_at.length > 10 ? `${day}, ${this._formatTime(item.event_at.slice(11, 16))}` : day;
+    const clock = item.event_at.slice(11, 16);
+    // Midnight almost always means the carrier gave no time.
+    return clock && clock !== "00:00" ? `${day}, ${this._formatTime(clock)}` : day;
   }
 
   _etaTime(item) {

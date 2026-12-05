@@ -1,11 +1,17 @@
 """Constants for the Parcel integration."""
 
+import os
+
 DOMAIN = "parcelapp"
-PARCEL_URL = "https://api.parcel.app/external/deliveries/"
+# Overridable so a local test instance can point at a fake Parcel server.
+PARCEL_API_BASE = os.environ.get("PARCELAPP_API_BASE", "https://api.parcel.app").rstrip("/")
+PARCEL_WEB_BASE = os.environ.get("PARCELAPP_WEB_BASE", "https://web.parcelapp.net").rstrip("/")
+PARCEL_URL = f"{PARCEL_API_BASE}/external/deliveries/"
+ADD_DELIVERY_URL = f"{PARCEL_API_BASE}/external/add-delivery/"
 UPDATE_INTERVAL_SECONDS = 300
 MIN_UPDATE_INTERVAL_SECONDS = 300
 MAX_UPDATE_INTERVAL_SECONDS = 1800
-CARRIER_CODE_ENDPOINT = "https://api.parcel.app/external/supported_carriers.json"
+CARRIER_CODE_ENDPOINT = f"{PARCEL_API_BASE}/external/supported_carriers.json"
 STORAGE_KEY = f"{DOMAIN}_cache"
 STORAGE_VERSION = 1
 DEFAULT_RETRY_AFTER_SECONDS = 300

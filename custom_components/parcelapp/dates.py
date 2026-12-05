@@ -3,17 +3,22 @@
 There are two kinds:
 
 - Expected delivery dates (``date_expected``, ``date_expected_end``) come from
-  Parcel itself and are ISO 8601. ``read_expected`` reads them.
+  Parcel itself and are ISO 8601 as far as we've seen. ``read_expected`` reads
+  them, and other text only when it can't be read two ways.
 - Event dates (``events[].date``) are the carrier's own text, in whatever
   format the carrier uses: ``04.12.2026 15:51``, ``Friday, 4 December 2:20 pm``,
   ``December 4, 2026 07:14`` and so on. ``read_event_dates`` reads all of one
   parcel's events together, because a date like ``04.12.2026`` can be 4 Dec or
   12 Apr, and another event on the same parcel can settle which.
 
-Event times are kept as the carrier wrote them, without a timezone. Parcel does
-not say which zone a carrier uses, and the few that name one do so with
-abbreviations that mean different zones in different countries (``CST``,
-``IST``), so any zone in the text is ignored rather than guessed.
+Event times are kept as the carrier wrote them, without a timezone, and any
+zone in the text is ignored, numeric offsets and ``Z`` included. Most carriers
+give no zone at all and Parcel doesn't say which one they use, so converting
+only the times that do name one would mix converted and unconverted times on
+the same parcel, with no way to tell them apart. Showing every time as the
+carrier wrote it is consistent. Named zones would be unreliable anyway: the
+same abbreviation means different zones in different countries (``CST``,
+``IST``).
 """
 
 from __future__ import annotations
@@ -113,17 +118,28 @@ def _ambiguous(text: str) -> bool:
     return first != second and first <= 12 and second <= 12
 
 
-def _read(text: str, dayfirst: bool, now: datetime) -> datetime | date | None:
-    """Read one interpretation of a carrier's date, or None."""
+def _probe(text: str, dayfirst: bool) -> tuple[datetime, datetime] | None:
+    """Parse a date twice with different defaults, or None if it isn't a date.
+
+    Fields that differ between the two results were missing from the text.
+    """
     try:
         probe_a = parse(text, dayfirst=dayfirst, fuzzy=True, ignoretz=True, default=_PROBE_A)
         probe_b = parse(text, dayfirst=dayfirst, fuzzy=True, ignoretz=True, default=_PROBE_B)
     except (ParserError, ValueError, OverflowError, TypeError):
         return None
-
     # Without a month and day ("10:33", "Today", "December 2026") it isn't a date.
     if probe_a.month != probe_b.month or probe_a.day != probe_b.day:
         return None
+    return probe_a, probe_b
+
+
+def _read(text: str, dayfirst: bool, now: datetime) -> datetime | date | None:
+    """Read one interpretation of a carrier's date, or None."""
+    probes = _probe(text, dayfirst)
+    if probes is None:
+        return None
+    probe_a, probe_b = probes
 
     value = probe_a
     if probe_a.year != probe_b.year:
@@ -145,8 +161,14 @@ def _read(text: str, dayfirst: bool, now: datetime) -> datetime | date | None:
     return value if has_time else value.date()
 
 
-def read_event_date(raw: Any, dayfirst: bool | None, now: datetime) -> EventDate | None:
-    """Read one event date, given the parcel's day/month order if known."""
+def read_event_date(
+    raw: Any, dayfirst: bool | None, now: datetime, recent: bool = True
+) -> EventDate | None:
+    """Read one event date, given the parcel's day/month order if known.
+
+    With ``recent`` False, an ambiguous date is not settled by which reading
+    is recent (see ``read_event_dates``).
+    """
     text = _clean(raw)
     if text is None:
         return None
@@ -161,7 +183,10 @@ def read_event_date(raw: Any, dayfirst: bool | None, now: datetime) -> EventDate
 
     own = _order(text)
     if own is None and _ambiguous(text):
-        own = dayfirst if dayfirst is not None else _recent_order(text, now)
+        if dayfirst is not None:
+            own = dayfirst
+        elif recent:
+            own = _recent_order(text, now)
     if own is not None or not _ambiguous(text):
         value = _read(text, bool(own), now)
         return EventDate(value) if value is not None else None
@@ -192,32 +217,45 @@ def _recent_order(text: str, now: datetime) -> bool | None:
     return recent[0] if len(recent) == 1 else None
 
 
-def read_event_dates(events: Any, now: datetime | None = None) -> list[EventDate | None]:
+def read_event_dates(
+    events: Any, now: datetime | None = None, frozen: bool = False
+) -> list[EventDate | None]:
     """Read every event date of one parcel, in the same order as the events.
 
     A carrier writes all of a parcel's dates the same way round, so one
     event settles the order for the rest: first an event whose day is over 12,
     otherwise the latest event when only one of its readings is recent. If the
     events disagree (a parcel handed between carriers), each is read on its own.
+
+    The recent rule assumes the latest event is recent. That's wrong for a
+    parcel with no updates for weeks, whose old date may read as recent the
+    other way round (03/12 written month-first in March reads as 3 Dec). So
+    it's skipped for ``frozen`` parcels, which Parcel marks when there have
+    been no updates for a long time. Parcel doesn't say how long that is, so a
+    stalled parcel it still lists as in transit can still be read the wrong
+    way round without being marked as a guess.
     """
     if not isinstance(events, list):
         return []
     now = now or _now()
+    recent = not frozen
     texts = [_clean(e.get("date")) if isinstance(e, dict) else None for e in events]
     orders = {order for text in texts if text and (order := _order(text)) is not None}
     if len(orders) == 1:
         dayfirst = orders.pop()
     elif not orders:
         latest = next((text for text in texts if text and _ambiguous(text)), None)
-        dayfirst = _recent_order(latest, now) if latest else None
+        dayfirst = _recent_order(latest, now) if latest and recent else None
     else:
         dayfirst = None
-    return [read_event_date(text, dayfirst, now) for text in texts]
+    return [read_event_date(text, dayfirst, now, recent) for text in texts]
 
 
-def latest_event_date(events: Any, now: datetime | None = None) -> EventDate | None:
+def latest_event_date(
+    events: Any, now: datetime | None = None, frozen: bool = False
+) -> EventDate | None:
     """Read the date of a parcel's latest event (the first in the list)."""
-    dates = read_event_dates(events, now)
+    dates = read_event_dates(events, now, frozen)
     return dates[0] if dates else None
 
 
@@ -225,20 +263,33 @@ def read_expected(raw: Any) -> datetime | date | None:
     """Read one of Parcel's expected delivery dates.
 
     Returns a ``datetime`` when it has a time of day, a ``date`` when it
-    doesn't, or None when it isn't ISO 8601. Any offset is left out, so the
+    doesn't, or None when it can't be read. Any offset is left out, so the
     time is the one Parcel gave.
+
+    Every expected date we've seen is ISO 8601, but Parcel's docs don't
+    promise it. Other text is read only when it has a year and can't be read
+    two ways (a month name, or a day over 12); anything else is None rather
+    than a guess.
     """
     text = _clean(raw)
     if text is None:
         return None
     match = _ISO_PREFIX.match(text)
-    if match is None:
+    if match is not None:
+        try:
+            value = datetime.fromisoformat(match.group(0))
+        except ValueError:
+            return None
+        return value if len(match.group(0)) > 10 else value.date()
+    if _ambiguous(text):
         return None
-    try:
-        value = datetime.fromisoformat(match.group(0))
-    except ValueError:
+    probes = _probe(text, bool(_order(text)))
+    if probes is None:
         return None
-    return value if len(match.group(0)) > 10 else value.date()
+    probe_a, probe_b = probes
+    if probe_a.year != probe_b.year:
+        return None
+    return probe_a if probe_a.hour == probe_b.hour else probe_a.date()
 
 
 def expected_day(raw: Any) -> date | None:

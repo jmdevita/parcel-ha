@@ -126,11 +126,11 @@ Carriers report event dates in their own formats (`Tuesday, May 13 1:31 PM`, `Ma
 -   `date_raw`: the carrier's original string, unchanged.
 -   `date_guessed`: `true` when the date could be read day-first or month-first and nothing settled which, so the reading closest to now was used.
 
-Times are the carrier's local time, as the carrier wrote it. Parcel doesn't say which timezone a carrier uses, so any timezone in the text is ignored, and Home Assistant will treat the time as its own local time if you convert it with `as_datetime`.
+Times are the carrier's local time, as the carrier wrote it. Most carriers give no timezone and Parcel doesn't say which one they use, so any timezone in the text is ignored, numeric offsets and `Z` included. That keeps all of a parcel's times consistent instead of converting only some of them. Home Assistant will treat the time as its own local time if you convert it with `as_datetime`.
 
 How dates are read:
 -   When the carrier leaves out the year, the most recent past date is used.
--   A date like `04.06.2025` can be 4 June or 6 April. A carrier writes all of a parcel's dates the same way round, so an event on the same parcel with a day over 12 settles it. Otherwise, if only one of the two readings is in the last two weeks, that one is used. If neither settles it, the reading closest to now is used and `date_guessed` is `true`.
+-   A date like `04.06.2025` can be 4 June or 6 April. A carrier writes all of a parcel's dates the same way round, so an event on the same parcel with a day over 12 settles it. Otherwise, if only one of the two readings of the latest event is in the last two weeks, that one is used, except for parcels Parcel reports as frozen. If neither settles it, the reading closest to now is used and `date_guessed` is `true`.
 
 The `event_date` attributes of the other sensors are read the same way.
 
@@ -159,7 +159,7 @@ type: custom:parcelapp-card
 | `max_items` | all | Maximum number of parcels to show. |
 | `entry_id` | all accounts | Limit the card to one Parcel account when several are set up. |
 
-Dates and times follow the date and time format in your Home Assistant profile. The latest event's date is shown that way too, unless the integration can't be sure whether the carrier wrote it day-first or month-first; then it's shown as the carrier wrote it.
+Times follow the 12/24-hour setting in your Home Assistant profile, and full numeric dates follow its date order (day-month-year, month-day-year or year-month-day). Short dates such as "4 Dec" follow your language, as in the rest of Home Assistant. The latest event's date is shown that way too, unless the integration can't be sure whether the carrier wrote it day-first or month-first; then it's shown as the carrier wrote it.
 
 The delivery day is read from the carrier's last event, since Parcel does not report it separately. If that date can't be read, the parcel stays on the card until Parcel stops listing it.
 

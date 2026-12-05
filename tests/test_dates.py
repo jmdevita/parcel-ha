@@ -137,6 +137,25 @@ def test_parcel_with_conflicting_orders_reads_each_event_alone():
     assert dates[2].guessed
 
 
+def test_frozen_parcel_is_not_settled_by_a_recent_reading():
+    """A stalled parcel's 03/12 may be 12 March, so it stays a guess."""
+    events = [{"date": "03/12/2026 09:00"}, {"date": "02/11/2026"}]
+    active = read_event_dates(events, NOW)
+    frozen = read_event_dates(events, NOW, frozen=True)
+
+    assert not active[0].guessed
+    assert frozen[0].guessed
+    assert frozen[1].guessed
+
+
+def test_frozen_parcel_still_uses_a_day_over_12():
+    dates = read_event_dates(
+        [{"date": "03.12.2026"}, {"date": "24.11.2026"}], NOW, frozen=True
+    )
+    assert dates[0].value == date(2026, 12, 3)
+    assert not dates[0].guessed
+
+
 def test_read_event_dates_keeps_positions():
     dates = read_event_dates([{"date": "--//--"}, "not a dict", {"date": "04.12.2026"}], NOW)
     assert dates[0] is None
@@ -175,7 +194,12 @@ def test_february_29_without_year():
         ("2026-12-04 10:00 - 12:00", datetime(2026, 12, 4, 10, 0)),
         ("2026-12-04", date(2026, 12, 4)),
         ("Unknown", None),
+        # Not ISO: read only when it can't be read two ways and has a year
+        ("December 29, 2026 14:00", datetime(2026, 12, 29, 14, 0)),
+        ("29.12.2026", date(2026, 12, 29)),
+        ("12/29/2026", date(2026, 12, 29)),
         ("04.12.2026", None),
+        ("December 29", None),
         ("", None),
         (None, None),
     ],
@@ -204,7 +228,7 @@ def test_normalize_deliveries_keeps_raw_and_does_not_mutate_input():
     ]
     original = copy.deepcopy(deliveries)
 
-    result = normalize_deliveries(deliveries)
+    result = normalize_deliveries(deliveries, NOW)
 
     assert deliveries == original
     first = result[0]["events"][0]
