@@ -1,0 +1,45 @@
+# ha-agent-qa config for parcel-ha. Paths are relative to the repo root.
+
+[integration]
+domain = "parcelapp"
+path = "custom_components/parcelapp"
+# Answers to the config flow's one step. The key is fake: HA only ever talks to the fake API.
+entry = { api_key = "fake-key", account_token = "" }
+
+[ha]
+version = "stable"
+port = 8124
+time_zone = "Australia/Sydney"
+country = "AU"
+currency = "AUD"
+unit_system = "metric"
+# container_tz = "auto" (the default) picks a zone far from time_zone, so code
+# that reads the host clock instead of HA's zone shows up as a wrong date.
+
+[ha.env]
+PARCELAPP_API_BASE = "http://fake-parcel:8090"
+PARCELAPP_WEB_BASE = "http://fake-parcel:8090"
+
+[services]
+compose = "tests/agent-qa/compose.fake.yml"
+
+[services.urls]
+fake = "http://127.0.0.1:${FAKE_PARCEL_PORT:-18090}"
+
+[egress]
+# Nothing outside the test network. python-dateutil ships with Home Assistant,
+# so no PyPI access is needed either.
+allow = []
+
+[plugin]
+module = "tests/agent-qa/qa_plugin.py"
+
+[agent]
+watch = ["custom_components/parcelapp", "README.md"]
+max_steps = 40
+scenarios = [
+    "an event date that is ambiguous between day-first and month-first",
+    "a parcel expected today, tomorrow and yesterday in HA's time zone",
+    "an expected delivery window (date_expected with date_expected_end)",
+    "no parcels at all",
+]

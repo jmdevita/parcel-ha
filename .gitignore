@@ -177,3 +177,5 @@ cython_debug/
 
 # Internal research/analysis docs
 docs/research/
+# ha-agent-qa local state, test credentials and runs
+tests/agent-qa/.work/

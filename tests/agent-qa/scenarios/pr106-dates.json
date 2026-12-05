@@ -1,0 +1,70 @@
+{
+  "description": "Date cases from PR 106: per-parcel day/month order, recent-window rule, guesses, timezone text, old events.",
+  "deliveries": [
+    {
+      "carrier_code": "postnl",
+      "description": "Dotted date, day-first, recent (rule 2 decides)",
+      "status_code": 2,
+      "tracking_number": "3SABCD0000001",
+      "events": [
+        {"event": "Sorted", "date": "{{now-2d|%d.%m.%Y %H:%M}}", "location": "Utrecht"}
+      ]
+    },
+    {
+      "carrier_code": "usps",
+      "description": "Slashed date, month-first, recent (rule 2 decides)",
+      "status_code": 2,
+      "tracking_number": "9400100000000000000001",
+      "events": [
+        {"event": "In transit", "date": "{{now-3d|%m/%d/%Y %I:%M %p}}", "location": "Chicago, IL"}
+      ]
+    },
+    {
+      "carrier_code": "auspost",
+      "description": "Old ambiguous dotted date: 4 Nov or 11 Apr, neither recent (a guess)",
+      "status_code": 1,
+      "tracking_number": "AP0000000000003",
+      "events": [
+        {"event": "Held at depot", "date": "04.11.2026 09:15", "location": "Melbourne, VIC"}
+      ]
+    },
+    {
+      "carrier_code": "cainiao",
+      "description": "Timezone in carrier text (GMT+8), time kept as written",
+      "status_code": 2,
+      "tracking_number": "LP00000000000004",
+      "events": [
+        {"event": "Departed origin", "date": "{{now-1h|%Y-%m-%d %H:%M:%S}} GMT+8", "location": "Guangzhou"}
+      ]
+    },
+    {
+      "carrier_code": "dhl",
+      "description": "Latest event more than a week old (event_date must not go empty)",
+      "status_code": 1,
+      "tracking_number": "JD0000000000000005",
+      "events": [
+        {"event": "Shipment information received", "date": "{{now-10d|%Y-%m-%dT%H:%M:%SZ}}", "location": "Leipzig"}
+      ]
+    },
+    {
+      "carrier_code": "royalmail",
+      "description": "Expected-date window with time (12/24h display)",
+      "status_code": 4,
+      "tracking_number": "RM000000006GB",
+      "date_expected": "{{now+1h|%Y-%m-%dT%H:%M:00Z}}",
+      "date_expected_end": "{{now+3h|%Y-%m-%dT%H:%M:00Z}}",
+      "events": [
+        {"event": "Out for delivery", "date": "{{now-30m|%d/%m/%Y %H:%M}}", "location": "London"}
+      ]
+    },
+    {
+      "carrier_code": "ups",
+      "description": "Delivered parcel",
+      "status_code": 0,
+      "tracking_number": "1Z999AA10000000007",
+      "events": [
+        {"event": "Delivered", "date": "{{now-5h|%Y-%m-%dT%H:%M:%SZ}}", "location": "Front door"}
+      ]
+    }
+  ]
+}

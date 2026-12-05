@@ -1,0 +1,17 @@
+# The fake Parcel API. ha-agent-qa starts it and attaches it to the test
+# network under its service name, so HA reaches it as http://fake-parcel:8090.
+services:
+  fake-parcel:
+    image: python:3.13-slim
+    command: ["python", "/app/fake_parcel/server.py"]
+    ports:
+      - "127.0.0.1:${FAKE_PARCEL_PORT:-18090}:8090"
+    environment:
+      PORT: "8090"
+      FAKE_PARCEL_SCENARIO: ${FAKE_PARCEL_SCENARIO:-default}
+      FAKE_PARCEL_SCENARIOS: /app/scenarios
+      FAKE_PARCEL_TZ: ${FAKE_PARCEL_TZ:-UTC}
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./fake_parcel:/app/fake_parcel:ro
+      - ./scenarios:/app/scenarios:ro
