@@ -14,6 +14,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .carrier_detection import CarrierDetector
 from .const import (
+    ADD_DELIVERY_URL,
     CARRIER_CODE_ENDPOINT,
     COURIER,
     DEFAULT_LANGUAGE,
@@ -24,6 +25,7 @@ from .const import (
     OLD_NUMBER,
     OLD_TYPE,
     PARCEL_NAME,
+    PARCEL_WEB_BASE,
     POSTCODE,
     TRACKING_NUMBER,
     TYPE,
@@ -315,7 +317,7 @@ async def async_register_services(hass: HomeAssistant):
         try:
             # Official API Call for Adding Parcel
             async with session.post(
-                "https://api.parcel.app/external/add-delivery/",
+                ADD_DELIVERY_URL,
                 headers=headers,
                 json=payload,
             ) as response:
@@ -446,7 +448,7 @@ async def async_register_services(hass: HomeAssistant):
         try:
             # API Call for Deleting Parcel (BETA )
             async with session.post(
-                "https://web.parcelapp.net/delete-ajax.php",
+                f"{PARCEL_WEB_BASE}/delete-ajax.php",
                 headers=headers,
                 data=payload,
             ) as response:
@@ -555,7 +557,7 @@ async def async_register_services(hass: HomeAssistant):
         try:
             # API Call for Editing Parcel (BETA)
             async with session.post(
-                "https://web.parcelapp.net/edit-ajax.php", headers=headers, data=payload
+                f"{PARCEL_WEB_BASE}/edit-ajax.php", headers=headers, data=payload
             ) as response:
                 response.raise_for_status()
                 result = await response.text()
