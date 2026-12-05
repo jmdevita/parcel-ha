@@ -52,6 +52,9 @@ _NUMERIC = re.compile(
     r"(?<![\d./-])(\d{1,2})[./-](\d{1,2})(?:[./-](\d{4}|\d{2}))?(?![./-]?\d)"
 )
 
+# A time of day such as 10:00 or 9:30:15.
+_TIME = re.compile(r"\b\d{1,2}:\d{2}(?::\d{2})?\b")
+
 # The start of an ISO 8601 date or date and time. Anything after it, such as
 # an offset or the end of a delivery window, is left out.
 _ISO_PREFIX = re.compile(r"\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?")
@@ -283,13 +286,18 @@ def read_expected(raw: Any) -> datetime | date | None:
         return value if len(match.group(0)) > 10 else value.date()
     if _ambiguous(text):
         return None
-    probes = _probe(text, bool(_order(text)))
+    # A delivery window ("between 10:00 and 12:00") has two times. Which one
+    # is meant can't be told, so the times are dropped and only the day kept.
+    window = len(_TIME.findall(text)) > 1
+    probes = _probe(_TIME.sub(" ", text) if window else text, bool(_order(text)))
     if probes is None:
         return None
     probe_a, probe_b = probes
     if probe_a.year != probe_b.year:
         return None
-    return probe_a if probe_a.hour == probe_b.hour else probe_a.date()
+    if window or probe_a.hour != probe_b.hour:
+        return probe_a.date()
+    return probe_a
 
 
 def expected_day(raw: Any) -> date | None:

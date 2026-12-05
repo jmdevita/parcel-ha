@@ -200,6 +200,9 @@ def test_february_29_without_year():
         ("12/29/2026", date(2026, 12, 29)),
         ("04.12.2026", None),
         ("December 29", None),
+        # A window has two times; only the day is kept
+        ("29 Dec 2026 between 10:00 and 12:00", date(2026, 12, 29)),
+        ("Dec 29 2026 10:00 - 12:00", date(2026, 12, 29)),
         ("", None),
         (None, None),
     ],
