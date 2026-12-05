@@ -1,0 +1,27 @@
+{
+  "description": "Two ordinary parcels with unambiguous ISO and US long-format dates.",
+  "deliveries": [
+    {
+      "carrier_code": "ups",
+      "description": "Headphones",
+      "status_code": 4,
+      "tracking_number": "1Z999AA10123456784",
+      "date_expected": "{{now+4h|%Y-%m-%dT%H:%M:%SZ}}",
+      "timestamp_expected": null,
+      "events": [
+        {"event": "Out for delivery", "date": "{{now-2h|%Y-%m-%dT%H:%M:%SZ}}", "location": "Sydney, NSW"},
+        {"event": "Arrived at facility", "date": "{{now-1d|%Y-%m-%dT%H:%M:%SZ}}", "location": "Sydney, NSW"}
+      ]
+    },
+    {
+      "carrier_code": "fedex",
+      "description": "Desk lamp",
+      "status_code": 2,
+      "tracking_number": "000000000000002",
+      "date_expected": "{{now+3d|%Y-%m-%dT00:00:00Z}}",
+      "events": [
+        {"event": "Departure scan", "date": "{{now-1d|%A, %B %-d, %Y %-I:%M %p}}", "location": "Harrisburg, PA, USA"}
+      ]
+    }
+  ]
+}

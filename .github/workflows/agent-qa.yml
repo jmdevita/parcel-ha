@@ -1,0 +1,24 @@
+# Let the agent test pull requests that change the integration. Each run waits
+# for a reviewer of the "agent-qa" environment to approve it from the PR page.
+# Setup and the reason for pull_request_target: "CI" in ha-agent-qa's README.
+name: Agent QA
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths:
+      - "custom_components/parcelapp/**"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  agent-qa:
+    if: ${{ !github.event.pull_request.draft }}
+    # Pinned to a release. A full commit SHA is stricter; use the same value for core_ref.
+    uses: jmdevita/ha-agent-qa/.github/workflows/agent-qa.yml@v0.1.1
+    with:
+      pr_number: ${{ github.event.pull_request.number }}
+      core_ref: v0.1.1
+    secrets: inherit
