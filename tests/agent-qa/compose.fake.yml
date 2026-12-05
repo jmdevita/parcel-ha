@@ -10,7 +10,9 @@ services:
       PORT: "8090"
       FAKE_PARCEL_SCENARIO: ${FAKE_PARCEL_SCENARIO:-default}
       FAKE_PARCEL_SCENARIOS: /app/scenarios
-      FAKE_PARCEL_TZ: ${FAKE_PARCEL_TZ:-UTC}
+      # The carrier's local time: HA's own zone (qa.toml [ha] time_zone), so a
+      # parcel expected in an hour shows as today, not on UTC's date.
+      FAKE_PARCEL_TZ: ${FAKE_PARCEL_TZ:-Australia/Sydney}
       PYTHONUNBUFFERED: "1"
     volumes:
       - ./fake_parcel:/app/fake_parcel:ro
