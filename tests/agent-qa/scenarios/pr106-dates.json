@@ -64,7 +64,7 @@
       "events": [
         {
           "event": "Shipment information received",
-          "date": "{{now-10d|%Y-%m-%dT%H:%M:%SZ}}",
+          "date": "{{now-10d|%Y-%m-%dT%H:%M:%S}}",
           "location": "Leipzig"
         }
       ],
@@ -75,15 +75,16 @@
       "description": "Expected-date window with time (12/24h display)",
       "status_code": 4,
       "tracking_number": "RM000000006GB",
-      "date_expected": "{{now+1h|%Y-%m-%dT%H:%M:00Z}}",
-      "date_expected_end": "{{now+3h|%Y-%m-%dT%H:%M:00Z}}",
+      "date_expected": "{{now+1h|%Y-%m-%dT%H:%M:00}}",
+      "date_expected_end": "{{now+3h|%Y-%m-%dT%H:%M:00}}",
       "events": [
         {
           "event": "Out for delivery",
           "date": "{{now-30m|%d/%m/%Y %H:%M}}",
           "location": "London"
         }
-      ]
+      ],
+      "qa_expect": "Expected in a window starting about an hour from now: the card shows Today (Tomorrow only if the run is after 23:00 in Sydney) with both times (e.g. \"Today, 14:30 – 16:30\" with a 24h profile), not Yesterday or Tomorrow."
     },
     {
       "carrier_code": "ups",
@@ -93,7 +94,7 @@
       "events": [
         {
           "event": "Delivered",
-          "date": "{{now-5h|%Y-%m-%dT%H:%M:%SZ}}",
+          "date": "{{now-5h|%Y-%m-%dT%H:%M:%S}}",
           "location": "Front door"
         }
       ]
@@ -125,6 +126,51 @@
         }
       ],
       "qa_expect": "Not a guess (date_guessed false), 15 Mar 2025. The card shows a full numeric date with the year in the profile's order, then the time: 15/03/2025 for DMY, 3/15/2025 or 03/15/2025 for MDY, 2025/3/15 or 2025/03/15 for YMD."
+    },
+    {
+      "carrier_code": "auspost",
+      "description": "Expected today, no time",
+      "status_code": 2,
+      "tracking_number": "TT0000000010",
+      "date_expected": "{{now|%Y-%m-%d}}",
+      "events": [
+        {
+          "event": "In transit",
+          "date": "{{now-6h|%d/%m/%Y %H:%M}}",
+          "location": "Sydney, NSW"
+        }
+      ],
+      "qa_expect": "The card shows Today for this parcel. Days are counted in HA's time zone (Australia/Sydney)."
+    },
+    {
+      "carrier_code": "auspost",
+      "description": "Expected tomorrow, no time",
+      "status_code": 2,
+      "tracking_number": "TT0000000011",
+      "date_expected": "{{now+1d|%Y-%m-%d}}",
+      "events": [
+        {
+          "event": "In transit",
+          "date": "{{now-6h|%d/%m/%Y %H:%M}}",
+          "location": "Sydney, NSW"
+        }
+      ],
+      "qa_expect": "The card shows Tomorrow for this parcel. Days are counted in HA's time zone (Australia/Sydney)."
+    },
+    {
+      "carrier_code": "auspost",
+      "description": "Expected yesterday and still in transit, no time",
+      "status_code": 2,
+      "tracking_number": "TT0000000012",
+      "date_expected": "{{now-1d|%Y-%m-%d}}",
+      "events": [
+        {
+          "event": "In transit",
+          "date": "{{now-6h|%d/%m/%Y %H:%M}}",
+          "location": "Sydney, NSW"
+        }
+      ],
+      "qa_expect": "The card shows Yesterday for this parcel. Days are counted in HA's time zone (Australia/Sydney)."
     }
   ]
 }
