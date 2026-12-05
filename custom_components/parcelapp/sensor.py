@@ -21,7 +21,7 @@ from .const import (
     EMPTY_ATTRIBUTES,
 )
 from .coordinator import ParcelConfigEntry, ParcelUpdateCoordinator
-from .utils import dateparse, normalize_event_date
+from .dates import expected_day, latest_event_date, read_event_dates
 
 PLATFORMS = [Platform.SENSOR]
 _LOGGER = logging.getLogger(__name__)
@@ -112,13 +112,11 @@ class RecentShipment(CoordinatorEntity, RestoreEntity, SensorEntity):
             except KeyError:
                 tracking_number = "Unknown"
             try:
-                date_expected_raw = data[0]["date_expected"]
-                date_expected = dateparse(date_expected_raw)
+                date_expected = expected_day(data[0]["date_expected"])
             except KeyError:
                 date_expected = "Unknown"
             try:
-                date_expected_end_raw = data[0]["date_expected_end"]
-                date_expected_end = dateparse(date_expected_end_raw)
+                date_expected_end = expected_day(data[0]["date_expected_end"])
             except KeyError:
                 date_expected_end = None
             try:
@@ -132,9 +130,10 @@ class RecentShipment(CoordinatorEntity, RestoreEntity, SensorEntity):
             except (KeyError, TypeError):
                 timestamp_expected_end = None
             try:
-                event_date_raw = data[0]["events"][0]["date"]
-                event_date = dateparse(event_date_raw)
-            except (KeyError, IndexError):
+                data[0]["events"][0]["date"]
+                latest = latest_event_date(data[0]["events"])
+                event_date = latest.day if latest else None
+            except (KeyError, IndexError, TypeError):
                 event_date = "Unknown"
             try:
                 event_location = data[0]["events"][0]["location"]
@@ -259,29 +258,16 @@ class ActiveShipment(CoordinatorEntity, RestoreEntity, SensorEntity):
                     extra_information = item["extra_information"]
                 except KeyError:
                     extra_information = None
-                # We try to parse the dates for use later
-                # If the status code is 0 or 3, or if there is otherwise no date expected, we will have to try to recreate the eta/delivery date
-                # If the status code is 0 or 3, or if there is otherwise no date expected, we will have to try to recreate the eta/delivery date
-                if "date_expected" not in item:
-                    if (status_code in [0,3]):
-                        try:
-                            # Take the latest event date that _should_ be delivery/eta
-                            date_expected_raw = events[0]["date"]
-                        except (KeyError, IndexError, TypeError):
-                            date_expected_raw = None
-                    else:
-                        date_expected_raw = None
+                # Parcel's expected date. Delivered and collectable parcels often
+                # have none, so their latest event (the delivery) stands in.
+                if "date_expected" in item:
+                    date_expected = expected_day(item["date_expected"])
+                elif status_code in [0, 3]:
+                    latest = latest_event_date(events)
+                    date_expected = latest.day if latest else None
                 else:
-                    date_expected_raw = item["date_expected"]
-                try:                    
-                    date_expected = dateparse(date_expected_raw)
-                except KeyError:
                     date_expected = None
-                try:
-                    date_expected_end_raw = item["date_expected_end"]
-                    date_expected_end = dateparse(date_expected_end_raw)
-                except KeyError:
-                    date_expected_end = None
+                date_expected_end = expected_day(item.get("date_expected_end"))
                 try:
                     timestamp_expected_raw = item["timestamp_expected"]
                     try:
@@ -409,8 +395,9 @@ class ActiveShipment(CoordinatorEntity, RestoreEntity, SensorEntity):
                 except KeyError:
                     event = "Unknown"
                 try:
-                    event_date_raw = next_traceable_shipment.events[0]["date"]
-                    event_date = dateparse(event_date_raw)
+                    next_traceable_shipment.events[0]["date"]
+                    latest = latest_event_date(next_traceable_shipment.events)
+                    event_date = latest.day if latest else None
                 except KeyError:
                     event_date = "Unknown"
                 try:
@@ -639,7 +626,8 @@ def normalize_deliveries(deliveries):
     """Return a copy of the deliveries with each event date in ISO 8601.
 
     The carrier's original string is kept in ``date_raw``. Events whose date
-    cannot be read get ``date`` set to None.
+    cannot be read get ``date`` set to None. ``date_guessed`` is True when the
+    day and month could be read either way and nothing said which.
     """
     if not isinstance(deliveries, list):
         return deliveries
@@ -651,15 +639,17 @@ def normalize_deliveries(deliveries):
         delivery = dict(delivery)
         events = delivery.get("events")
         if isinstance(events, list):
+            dates = read_event_dates(events)
             delivery["events"] = [
                 {
                     **event,
-                    "date": normalize_event_date(event.get("date")),
+                    "date": parsed.isoformat() if parsed else None,
                     "date_raw": event.get("date"),
+                    "date_guessed": parsed.guessed if parsed else False,
                 }
                 if isinstance(event, dict)
                 else event
-                for event in events
+                for event, parsed in zip(events, dates)
             ]
         normalized.append(delivery)
     return normalized

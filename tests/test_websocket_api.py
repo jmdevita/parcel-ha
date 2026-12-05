@@ -9,7 +9,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.parcelapp.const import DOMAIN
 from custom_components.parcelapp.frontend import CARD_URL, URL_BASE
-from custom_components.parcelapp.websocket_api import _past_date, build_delivery
+from custom_components.parcelapp.websocket_api import build_delivery
 
 DELIVERIES_URL = "https://api.parcel.app/external/deliveries/?filter_mode=recent"
 CARRIERS_URL = "https://api.parcel.app/external/supported_carriers.json"
@@ -130,24 +130,32 @@ def test_build_delivery_tolerates_bad_values():
     assert result["event"] is None
 
 
-@pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        ("2026-12-02T09:14:00", date(2026, 12, 2)),
-        ("02.12.2026 12:02", date(2026, 12, 2)),
-        ("12/02/2026 4:27 PM", date(2026, 12, 2)),
-        ("Tuesday, December 1 1:31 PM", date(2026, 12, 1)),
-        ("February 14, 2025 04:27 PM EST", date(2025, 2, 14)),
-        # No year, and this year's reading would be in the future.
-        ("December 30 10:00", date(2025, 12, 30)),
-        ("", None),
-        ("garbage", None),
-        (None, None),
-    ],
-)
-def test_past_date_reads_carrier_formats(raw, expected):
-    """Event dates are read as the closest day that is not in the future."""
-    assert _past_date(raw, date(2026, 12, 2)) == expected
+def test_build_delivery_sends_event_date_only_when_sure():
+    """The card gets an ISO event date to format, unless it's a guess."""
+    today = date(2026, 12, 2)
+    sure = build_delivery(
+        {"status_code": 2, "events": [{"date": "02.12.2026 12:02"}]}, {}, "e", today
+    )
+    # 04.11.2026 is 4 Nov or 11 Apr; neither is recent, so it's a guess.
+    guessed = build_delivery(
+        {"status_code": 2, "events": [{"date": "04.11.2026 12:02"}]}, {}, "e", today
+    )
+
+    assert sure["event_at"] == "2026-12-02T12:02:00"
+    assert sure["event_date"] == "02.12.2026 12:02"
+    assert guessed["event_at"] is None
+    assert guessed["event_date"] == "04.11.2026 12:02"
+
+
+def test_build_delivery_delivered_tomorrow_counts_as_today():
+    """A carrier in a timezone ahead can already be on tomorrow."""
+    result = build_delivery(
+        {"status_code": 0, "events": [{"date": "03.12.2026 01:00"}]},
+        {},
+        "e",
+        date(2026, 12, 2),
+    )
+    assert result["delivered_date"] == "2026-12-02"
 
 
 def test_build_delivery_sets_delivered_date_only_when_delivered():

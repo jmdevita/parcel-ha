@@ -1,0 +1,247 @@
+"""Read the dates Parcel and the carriers send.
+
+There are two kinds:
+
+- Expected delivery dates (``date_expected``, ``date_expected_end``) come from
+  Parcel itself and are ISO 8601. ``read_expected`` reads them.
+- Event dates (``events[].date``) are the carrier's own text, in whatever
+  format the carrier uses: ``04.12.2026 15:51``, ``Friday, 4 December 2:20 pm``,
+  ``December 4, 2026 07:14`` and so on. ``read_event_dates`` reads all of one
+  parcel's events together, because a date like ``04.12.2026`` can be 4 Dec or
+  12 Apr, and another event on the same parcel can settle which.
+
+Event times are kept as the carrier wrote them, without a timezone. Parcel does
+not say which zone a carrier uses, and the few that name one do so with
+abbreviations that mean different zones in different countries (``CST``,
+``IST``), so any zone in the text is ignored rather than guessed.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+import re
+from typing import Any
+
+from dateutil.parser import ParserError, parse
+
+from homeassistant.util import dt as dt_util
+
+# How far ahead of now an event may be and still count as past, for carriers
+# in a timezone ahead of Home Assistant's.
+FUTURE_SLACK = timedelta(days=1)
+
+# How far back an ambiguous date can be and still be read as recent.
+RECENT = timedelta(days=14)
+
+# Two defaults that differ in every field, to tell which fields a string
+# actually contained. Both years are leap years so "February 29" parses, and
+# the days are more than a week apart so a weekday name can't move both to the
+# same day.
+_PROBE_A = datetime(2000, 1, 1, 0, 0)
+_PROBE_B = datetime(2004, 2, 15, 1, 1)
+
+# A numeric day and month, in either order, with an optional year:
+# 04.12.2026, 12/04/26, 4-12. Year-first dates (2026/12/04) don't match.
+_NUMERIC = re.compile(
+    r"(?<![\d./-])(\d{1,2})[./-](\d{1,2})(?:[./-](\d{4}|\d{2}))?(?![./-]?\d)"
+)
+
+# The start of an ISO 8601 date or date and time. Anything after it, such as
+# an offset or the end of a delivery window, is left out.
+_ISO_PREFIX = re.compile(r"\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?")
+
+
+@dataclass(frozen=True)
+class EventDate:
+    """An event date read from a carrier's text.
+
+    ``value`` is a ``datetime`` when the text had a time of day and a ``date``
+    when it didn't, in the carrier's local time. ``guessed`` is True when the
+    day and month could be read either way and nothing on the parcel said
+    which, so the reading closest to now was taken.
+    """
+
+    value: datetime | date
+    guessed: bool = False
+
+    @property
+    def day(self) -> date:
+        """Return the calendar day of the event."""
+        return self.value.date() if isinstance(self.value, datetime) else self.value
+
+    def isoformat(self) -> str:
+        """Return the event date in ISO 8601."""
+        return self.value.isoformat()
+
+
+def _now() -> datetime:
+    """Return Home Assistant's current local time, without a timezone."""
+    return dt_util.now().replace(tzinfo=None)
+
+
+def _clean(raw: Any) -> str | None:
+    if not isinstance(raw, str):
+        return None
+    text = " ".join(raw.split())
+    return text or None
+
+
+def _at(value: datetime | date) -> datetime:
+    return value if isinstance(value, datetime) else datetime(value.year, value.month, value.day)
+
+
+def _order(text: str) -> bool | None:
+    """Return True if the text is provably day-first, False if month-first."""
+    match = _NUMERIC.search(text)
+    if match is None:
+        return None
+    first, second = int(match.group(1)), int(match.group(2))
+    if first > 12 >= second:
+        return True
+    if second > 12 >= first:
+        return False
+    return None
+
+
+def _ambiguous(text: str) -> bool:
+    """Return True if the day and month could be read either way."""
+    match = _NUMERIC.search(text)
+    if match is None:
+        return False
+    first, second = int(match.group(1)), int(match.group(2))
+    return first != second and first <= 12 and second <= 12
+
+
+def _read(text: str, dayfirst: bool, now: datetime) -> datetime | date | None:
+    """Read one interpretation of a carrier's date, or None."""
+    try:
+        probe_a = parse(text, dayfirst=dayfirst, fuzzy=True, ignoretz=True, default=_PROBE_A)
+        probe_b = parse(text, dayfirst=dayfirst, fuzzy=True, ignoretz=True, default=_PROBE_B)
+    except (ParserError, ValueError, OverflowError, TypeError):
+        return None
+
+    # Without a month and day ("10:33", "Today", "December 2026") it isn't a date.
+    if probe_a.month != probe_b.month or probe_a.day != probe_b.day:
+        return None
+
+    value = probe_a
+    if probe_a.year != probe_b.year:
+        # The carrier left out the year. Events are in the past, so take the
+        # latest year that doesn't put this one in the future; next year is
+        # there for New Year in a timezone ahead. Feb 29 skips other years.
+        for year in (now.year + 1, now.year, now.year - 1, now.year - 2):
+            try:
+                candidate = probe_a.replace(year=year)
+            except ValueError:
+                continue
+            if candidate - now <= FUTURE_SLACK:
+                value = candidate
+                break
+        else:
+            return None
+
+    has_time = probe_a.hour == probe_b.hour
+    return value if has_time else value.date()
+
+
+def read_event_date(raw: Any, dayfirst: bool | None, now: datetime) -> EventDate | None:
+    """Read one event date, given the parcel's day/month order if known."""
+    text = _clean(raw)
+    if text is None:
+        return None
+
+    try:
+        value = datetime.fromisoformat(text)
+    except ValueError:
+        pass
+    else:
+        value = value.replace(tzinfo=None)
+        return EventDate(value if re.search(r"[T ]\d", text) else value.date())
+
+    own = _order(text)
+    if own is None and _ambiguous(text):
+        own = dayfirst if dayfirst is not None else _recent_order(text, now)
+    if own is not None or not _ambiguous(text):
+        value = _read(text, bool(own), now)
+        return EventDate(value) if value is not None else None
+
+    # Nothing says which way round it is: take the reading closest to now,
+    # preferring ones that aren't in the future, and say it's a guess.
+    readings = [v for flag in (True, False) if (v := _read(text, flag, now)) is not None]
+    if not readings:
+        return None
+    best = min(readings, key=lambda v: (_at(v) - now > FUTURE_SLACK, abs(_at(v) - now)))
+    return EventDate(best, guessed=len(set(readings)) > 1)
+
+
+def _recent_order(text: str, now: datetime) -> bool | None:
+    """Return the order under which an ambiguous date is recent, if only one is.
+
+    The two readings of an ambiguous date are always at least four weeks
+    apart (04.12 is 4 Dec or 12 Apr; 11.12 is 11 Dec or 12 Nov), so at most
+    one of them falls in the last two weeks. When one does, that's the date:
+    a carrier's latest event is almost always recent.
+    """
+    recent = [
+        flag
+        for flag in (True, False)
+        if (value := _read(text, flag, now)) is not None
+        and -RECENT <= _at(value) - now <= FUTURE_SLACK
+    ]
+    return recent[0] if len(recent) == 1 else None
+
+
+def read_event_dates(events: Any, now: datetime | None = None) -> list[EventDate | None]:
+    """Read every event date of one parcel, in the same order as the events.
+
+    A carrier writes all of a parcel's dates the same way round, so one
+    event settles the order for the rest: first an event whose day is over 12,
+    otherwise the latest event when only one of its readings is recent. If the
+    events disagree (a parcel handed between carriers), each is read on its own.
+    """
+    if not isinstance(events, list):
+        return []
+    now = now or _now()
+    texts = [_clean(e.get("date")) if isinstance(e, dict) else None for e in events]
+    orders = {order for text in texts if text and (order := _order(text)) is not None}
+    if len(orders) == 1:
+        dayfirst = orders.pop()
+    elif not orders:
+        latest = next((text for text in texts if text and _ambiguous(text)), None)
+        dayfirst = _recent_order(latest, now) if latest else None
+    else:
+        dayfirst = None
+    return [read_event_date(text, dayfirst, now) for text in texts]
+
+
+def latest_event_date(events: Any, now: datetime | None = None) -> EventDate | None:
+    """Read the date of a parcel's latest event (the first in the list)."""
+    dates = read_event_dates(events, now)
+    return dates[0] if dates else None
+
+
+def read_expected(raw: Any) -> datetime | date | None:
+    """Read one of Parcel's expected delivery dates.
+
+    Returns a ``datetime`` when it has a time of day, a ``date`` when it
+    doesn't, or None when it isn't ISO 8601. Any offset is left out, so the
+    time is the one Parcel gave.
+    """
+    text = _clean(raw)
+    if text is None:
+        return None
+    match = _ISO_PREFIX.match(text)
+    if match is None:
+        return None
+    try:
+        value = datetime.fromisoformat(match.group(0))
+    except ValueError:
+        return None
+    return value if len(match.group(0)) > 10 else value.date()
+
+
+def expected_day(raw: Any) -> date | None:
+    """Return the day of one of Parcel's expected delivery dates."""
+    value = read_expected(raw)
+    return value.date() if isinstance(value, datetime) else value

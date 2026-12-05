@@ -245,8 +245,39 @@ class ParcelAppCard extends HTMLElement {
     return items.sort((a, b) => rank(a) - rank(b) || days(a) - days(b));
   }
 
-  _language() {
-    return (this._hass && this._hass.locale && this._hass.locale.language) || navigator.language;
+  // The date and time settings from the user's Home Assistant profile.
+  _locale() {
+    return (this._hass && this._hass.locale) || {};
+  }
+
+  // The locale to format with: the profile's language, or the browser's own
+  // when the setting is "system".
+  _language(setting) {
+    return setting === "system" ? undefined : this._locale().language || navigator.language;
+  }
+
+  // "4 Dec" style, in the profile language's own order.
+  _formatShort(date) {
+    return new Intl.DateTimeFormat(this._language(this._locale().date_format), {
+      month: "short",
+      day: "numeric",
+    }).format(date);
+  }
+
+  // A full numeric date in the profile's date order (DMY, MDY or YMD), or the
+  // language's own order when the profile follows the language or system.
+  _formatNumeric(date) {
+    const setting = this._locale().date_format;
+    const parts = new Intl.DateTimeFormat(this._language(setting), {
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+    }).formatToParts(date);
+    const order = { DMY: ["day", "month", "year"], MDY: ["month", "day", "year"], YMD: ["year", "month", "day"] }[setting];
+    if (!order) return parts.map((part) => part.value).join("");
+    const literal = parts.find((part) => part.type === "literal");
+    const value = (type) => parts.find((part) => part.type === type).value;
+    return order.map(value).join(literal ? literal.value : "/");
   }
 
   _formatDay(iso) {
@@ -255,17 +286,27 @@ class ParcelAppCard extends HTMLElement {
     if (diff === 1) return "Tomorrow";
     if (diff === -1) return "Yesterday";
     const date = new Date(`${iso}T12:00:00`);
-    const options =
-      diff > 1 && diff < 7
-        ? { weekday: "short" }
-        : { month: "short", day: "numeric" };
-    return new Intl.DateTimeFormat(this._language(), options).format(date);
+    if (diff > 1 && diff < 7) {
+      return new Intl.DateTimeFormat(this._language(this._locale().date_format), { weekday: "short" }).format(date);
+    }
+    if (iso.slice(0, 4) !== this._data.today.slice(0, 4)) return this._formatNumeric(date);
+    return this._formatShort(date);
   }
 
   _formatTime(clock) {
     const [hour, minute] = clock.split(":").map(Number);
-    const date = new Date(2000, 0, 1, hour, minute);
-    return new Intl.DateTimeFormat(this._language(), { hour: "numeric", minute: "2-digit" }).format(date);
+    const setting = this._locale().time_format;
+    const options = { hour: "numeric", minute: "2-digit" };
+    if (setting === "12" || setting === "24") options.hour12 = setting === "12";
+    return new Intl.DateTimeFormat(this._language(setting), options).format(new Date(2000, 0, 1, hour, minute));
+  }
+
+  // When the latest event happened, in the profile's format. When the
+  // integration couldn't be sure of the date, the carrier's own text.
+  _eventWhen(item) {
+    if (!item.event_at) return item.event_date || null;
+    const day = this._formatDay(item.event_at.slice(0, 10));
+    return item.event_at.length > 10 ? `${day}, ${this._formatTime(item.event_at.slice(11, 16))}` : day;
   }
 
   _etaTime(item) {
@@ -351,7 +392,8 @@ class ParcelAppCard extends HTMLElement {
     const details = el("div", "details");
     if (item.event) details.append(el("div", "event", item.event));
     // The location is already on the row itself.
-    if (item.event_date) details.append(el("div", "meta", item.event_date));
+    const when = this._eventWhen(item);
+    if (when) details.append(el("div", "meta", when));
     // The chip shows a status label for these, so the date would be lost.
     if (!this._chipShowsEta(item) && this._eta(item) && item.status !== "delivered") {
       details.append(el("div", "meta", `Expected ${this._eta(item)}`));
