@@ -114,7 +114,10 @@ class ParcelUpdateCoordinator(DataUpdateCoordinator):
                     response.raise_for_status()
                     payload = await response.text()
                     carrier_codes_raw_json = json.loads(payload)
-            except (aiohttp.ClientError, json.JSONDecodeError, TimeoutError):
+            except (aiohttp.ClientError, json.JSONDecodeError, TimeoutError) as err:
+                _LOGGER.debug(
+                    "Could not fetch carrier codes, keeping existing codes: %s", err
+                )
                 carrier_codes_raw_json = None
             if carrier_codes_raw_json is not None:
                 carrier_codes_raw_json.update(pholder="Placeholder")
