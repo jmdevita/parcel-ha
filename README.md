@@ -119,6 +119,27 @@ Delivery Status Codes:
 
 The raw data sensor is disabled by default and has to be enabled. To do so, in the integration, click on the "Parcel Raw Shipment Data" entity, click on settings, toggle the "Enabled" setting to "on", click "Update".
 
+## Dashboard Card
+
+The integration ships its own dashboard card, so no extra HACS frontend plugins or templates are needed. It lists every parcel with its carrier, latest event, last known location and expected delivery, and puts parcels that need attention first. Click a parcel to see its tracking number and last update.
+
+Add it from the dashboard editor (**Add card** > search for "Parcel card"), or in YAML:
+
+```yaml
+type: custom:parcelapp-card
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `title` | `Parcels` | Card title. Set to an empty string to hide it. |
+| `delivered` | `1_day` | How long delivered parcels stay on the card: `hide`, `1_day`, `3_days`, `7_days` or `always`. With `1_day`, a parcel delivered today is gone tomorrow. |
+| `max_items` | all | Maximum number of parcels to show. |
+| `entry_id` | all accounts | Limit the card to one Parcel account when several are set up. |
+
+The delivery day is read from the carrier's last event, since Parcel does not report it separately. If that date can't be read, the parcel stays on the card until Parcel stops listing it.
+
+The card reads the data the integration already holds and refreshes once a minute, so it never uses any of your API requests. If the card is missing right after an update, clear your browser cache or reload the app.
+
 ## Custom Button Card
 
 If you are familiar with custom button card, one way to use the active_parcel_shipment sensor is with the following button card template:
