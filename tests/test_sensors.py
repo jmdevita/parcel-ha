@@ -2,13 +2,16 @@ import pytest
 import json
 from datetime import datetime, timedelta, date
 from unittest.mock import AsyncMock, Mock
+from zoneinfo import ZoneInfo
 from dateutil.parser import parse as dateparse
 from pathlib import Path
 from custom_components.parcelapp.sensor import RecentShipment, ActiveShipment, CollectionShipment
 from custom_components.parcelapp.coordinator import ParcelUpdateCoordinator
 
 # Modify Date Expected to be pertinent to the test
-today = date.today()
+# The sensors take today from Home Assistant, which the test fixture runs on
+# US/Pacific time; the machine's own date can be a day apart.
+today = datetime.now(ZoneInfo("US/Pacific")).date()
 yesterday = today + timedelta(days=-1)
 tomorrow = today + timedelta(days=1)
 
