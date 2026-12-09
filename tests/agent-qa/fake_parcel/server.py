@@ -149,11 +149,31 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/_admin"):
             return self._admin_post(path, body)
         self._record(body)
+        if _state["fail"]:
+            status = int(_state["fail"])
+            return self._send(status, {"success": False, "error_message": "fake failure"},
+                              {"Retry-After": "60"} if status == 429 else None)
         if path == "/external/add-delivery/":
-            return self._send(200, {"success": True})
+            return self._add_delivery(body)
         if path in ("/delete-ajax.php", "/edit-ajax.php"):
             return self._send(200, b"OK")
         return self._send(404, {"success": False, "error_message": f"unknown path {path}"})
+
+    def _add_delivery(self, body):
+        """Store the parcel, so the next deliveries request serves it: newly
+        added, with no events yet (status 8, information received)."""
+        if not self.headers.get("api-key"):
+            return self._send(401, {"success": False, "error_message": "missing api-key"})
+        body = body if isinstance(body, dict) else {}
+        missing = [k for k in ("tracking_number", "carrier_code", "description") if not str(body.get(k) or "").strip()]
+        if missing:
+            return self._send(400, {"success": False, "error_message": f"missing {', '.join(missing)}"})
+        delivery = {"carrier_code": body["carrier_code"], "description": body["description"], "status_code": 8,
+                    "tracking_number": str(body["tracking_number"]), "date_expected": None, "events": []}
+        with _lock:
+            _state["deliveries"] = [d for d in _state["deliveries"]
+                                    if d.get("tracking_number") != delivery["tracking_number"]] + [delivery]
+        return self._send(200, {"success": True})
 
     # Admin --------------------------------------------------------------
 

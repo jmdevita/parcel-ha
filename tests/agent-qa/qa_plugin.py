@@ -10,6 +10,11 @@ load_scenario. set_api_failure makes every API call fail with an HTTP status, to
 error handling and recovery; clear it with 0 when done. All three refresh Home \
 Assistant for you.
 
+The parcelapp.add_parcel service (and the card's add field) adds the parcel to the fake \
+API: it is in the sensors after the next refresh_and_settle, as information received \
+with no events. While set_api_failure is on the fake refuses every add, so the \
+integration's error can be seen.
+
 Dates in set_deliveries may use relative tokens so they stay valid on any day: \
 "{{now-3d|%d.%m.%Y %H:%M}}", "{{now+2h|%Y-%m-%dT%H:%M:%SZ}}" (units m, h, d; \
 strftime format after the bar). A delivery looks like: {"carrier_code": "dhl", \
