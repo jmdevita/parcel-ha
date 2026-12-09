@@ -32,6 +32,18 @@ const DELIVERED_MODES = {
 };
 const DEFAULT_DELIVERED = "1_day";
 
+// Wait this long after the last keystroke before asking which carrier a
+// tracking number belongs to.
+const DETECT_DELAY_MS = 400;
+// Shorter numbers are still being typed; no carrier uses them.
+const MIN_TRACKING_LENGTH = 5;
+// Detection below this is a guess, so the card asks instead.
+const SURE_CONFIDENCE = 0.8;
+// How long the "Added" message stays before it fades away.
+const ADDED_MS = 6000;
+// Most carriers the dropdown lists at once.
+const MENU_SIZE = 6;
+
 const STYLE = `
   :host { display: block; height: 100%; }
   ha-card {
@@ -87,6 +99,76 @@ const STYLE = `
   .copy.done { color: var(--success-color, #43a047); }
   .message { padding: 16px 0 4px; color: var(--secondary-text-color); font-size: 0.875rem; }
   .more { flex: none; padding-top: 8px; font-size: 0.875rem; color: var(--secondary-text-color); border-top: 1px solid var(--divider-color); }
+  .body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .add { flex: none; margin-top: 12px; font-size: 0.875rem; color: var(--secondary-text-color); }
+  .add [hidden] { display: none !important; }
+  .add .field { display: flex; align-items: center; gap: 8px; }
+  .add input {
+    flex: 1 1 auto; min-width: 0; box-sizing: border-box; height: 36px; padding: 0 10px;
+    border: 1px solid transparent; border-radius: 8px; font: inherit; color: var(--primary-text-color);
+    background: color-mix(in srgb, var(--secondary-text-color) 10%, transparent);
+  }
+  .add input:focus { outline: none; border-color: var(--primary-color); }
+  .add input::placeholder { color: var(--secondary-text-color); }
+  .add .entry { position: relative; flex: 1 1 auto; min-width: 0; display: flex; }
+  .add .entry input { padding-right: 36px; }
+  .add .entry .clear { position: absolute; right: 2px; top: 2px; }
+  .add .number { font-family: var(--code-font-family, ui-monospace, monospace); font-size: 0.8125rem; }
+  .add .copy:disabled { opacity: 0.4; cursor: default; }
+  .add .go { color: var(--primary-color); }
+  .add .line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+  .add .line > input { flex-basis: 140px; }
+  .add .carrier-name { color: var(--primary-text-color); font-weight: 500; padding: 1px 6px; margin: 0 -6px; border-radius: 6px; }
+  .add .spark { --mdc-icon-size: 18px; color: var(--primary-color); }
+  .add .detecting { color: var(--secondary-text-color); }
+  .add .detecting span {
+    background: linear-gradient(90deg, var(--secondary-text-color) 30%, var(--primary-color) 50%, var(--secondary-text-color) 70%);
+    background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: parcel-shimmer 1.2s linear infinite;
+  }
+  /* Played each time a carrier is detected. */
+  .add .found { animation: parcel-slide 260ms ease-out; }
+  .add .found .spark { animation: parcel-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .add .found .carrier-name { animation: parcel-flash 1.2s ease-out; }
+  @keyframes parcel-slide { from { opacity: 0; transform: translateY(-4px); } }
+  @keyframes parcel-pop {
+    0% { transform: scale(0) rotate(-45deg); opacity: 0; }
+    60% { transform: scale(1.25) rotate(10deg); opacity: 1; }
+  }
+  @keyframes parcel-flash { 0%, 30% { background: color-mix(in srgb, var(--primary-color) 22%, transparent); } }
+  @keyframes parcel-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .add .status.done, .add .status.done ha-icon, .add .status.leaving { animation: none; transition: none; }
+    .add .found, .add .found .spark, .add .found .carrier-name, .add .detecting span { animation: none; }
+    .add .detecting span { color: var(--secondary-text-color); background: none; }
+  }
+  .add .link {
+    padding: 0; border: 0; background: none; font: inherit; color: var(--primary-color); cursor: pointer;
+  }
+  .add .combo { flex: 1 1 100%; min-width: 0; }
+  .add .menu { position: relative; }
+  .add .combo input { width: 100%; }
+  .add .menu {
+    list-style: none; margin: 4px 0 0; padding: 4px; max-height: 232px; overflow-y: auto;
+    border: 1px solid var(--divider-color); border-radius: 8px;
+    background: var(--card-background-color, var(--ha-card-background, #fff));
+  }
+  .add .menu li {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+    padding: 7px 10px; border-radius: 6px; cursor: pointer; color: var(--primary-text-color);
+  }
+  .add .menu li .code { font-size: 0.75rem; color: var(--secondary-text-color); font-family: var(--code-font-family, ui-monospace, monospace); }
+  .add .menu li.active { background: color-mix(in srgb, var(--primary-color) 14%, transparent); }
+  .add .menu li.hint { cursor: default; color: var(--secondary-text-color); }
+  .add .menu mark { background: none; color: inherit; font-weight: 600; }
+  .add .pick { padding: 2px 10px; border: 1px solid var(--divider-color); border-radius: 12px; background: none; font: inherit; color: var(--primary-text-color); cursor: pointer; }
+  .add .status { margin-top: 6px; display: flex; align-items: flex-start; gap: 6px; }
+  .add .status ha-icon { flex: none; --mdc-icon-size: 18px; color: inherit; }
+  .add .status.done { animation: parcel-slide 260ms ease-out; }
+  .add .status.done ha-icon { animation: parcel-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .add .status.leaving { opacity: 0; transform: translateY(-4px); transition: opacity 300ms, transform 300ms; }
+  .add .status.error { color: var(--error-color, #db4437); }
+  .add .status.done { color: var(--success-color, #43a047); }
   /* Keep these last so they override the base rules above. */
   @container (max-width: 300px) {
     .chip-time { display: none; }
@@ -125,6 +207,30 @@ class ParcelAppCard extends HTMLElement {
     this._loading = false;
     this._copied = null;
     this._copiedTimer = null;
+    this._form = null;
+    this._carriers = null;
+    this._add = this._emptyAdd();
+  }
+
+  _emptyAdd() {
+    return {
+      number: "",
+      // The carrier the parcel is added with: { code, name } or null.
+      carrier: null,
+      // Set when the carrier came from detection rather than the user.
+      detected: false,
+      // Several carriers fit the number; the user picks one.
+      choices: [],
+      choosing: false,
+      // Detection is waiting or running.
+      detecting: false,
+      postcode: false,
+      busy: false,
+      status: null,
+      tone: null,
+      detectTimer: null,
+      detectFor: null,
+    };
   }
 
   static getStubConfig() {
@@ -146,6 +252,19 @@ class ParcelAppCard extends HTMLElement {
         },
         { name: "max_items", selector: { number: { min: 1, max: 50, mode: "box" } } },
         { name: "entry_id", selector: { config_entry: { integration: "parcelapp" } } },
+        { name: "show_add", selector: { boolean: {} } },
+        {
+          name: "carrier",
+          selector: {
+            select: {
+              mode: "dropdown",
+              options: [
+                { value: "detect", label: "Detect from the tracking number" },
+                { value: "manual", label: "Always choose by hand" },
+              ],
+            },
+          },
+        },
       ],
       computeLabel: (field) =>
         ({
@@ -153,6 +272,8 @@ class ParcelAppCard extends HTMLElement {
           delivered: "Delivered parcels (hidden after 1 day when empty)",
           max_items: "Maximum parcels shown",
           entry_id: "Parcel account (all accounts when empty)",
+          show_add: "Show a field to add parcels",
+          carrier: "Carrier when adding (detected when empty)",
         })[field.name],
     };
   }
@@ -163,6 +284,9 @@ class ParcelAppCard extends HTMLElement {
     }
     if (config.delivered !== undefined && !(config.delivered in DELIVERED_MODES)) {
       throw new Error(`delivered must be one of: ${Object.keys(DELIVERED_MODES).join(", ")}`);
+    }
+    if (config.carrier !== undefined && !["detect", "manual"].includes(config.carrier)) {
+      throw new Error("carrier must be one of: detect, manual");
     }
     this._config = { title: "Parcels", ...config };
     this._render();
@@ -184,6 +308,8 @@ class ParcelAppCard extends HTMLElement {
   disconnectedCallback() {
     window.clearInterval(this._timer);
     window.clearTimeout(this._copiedTimer);
+    window.clearTimeout(this._add.detectTimer);
+    window.clearTimeout(this._addedTimer);
     this._timer = null;
   }
 
@@ -463,19 +589,39 @@ class ParcelAppCard extends HTMLElement {
     return wrapper;
   }
 
-  _render() {
-    const root = this.shadowRoot;
-    root.replaceChildren();
+  // The card is built once. Each render replaces the header and the list
+  // but keeps the add field, so typing in it survives the minute refresh.
+  _skeleton() {
+    if (this._card) return;
     const style = document.createElement("style");
     style.textContent = STYLE;
-    const card = document.createElement("ha-card");
-    root.append(style, card);
+    this._card = document.createElement("ha-card");
+    this._header = el("div", "header");
+    this._body = el("div", "body");
+    this._card.append(this._header, this._body);
+    this.shadowRoot.append(style, this._card);
+  }
 
+  _render() {
+    this._skeleton();
     const header = el("div", "header");
     const heading = el("div");
     if (this._config.title) heading.append(el("div", "title", this._config.title));
     header.append(heading);
-    card.append(header);
+    this._header.replaceWith(header);
+    this._header = header;
+
+    if (this._config.show_add) {
+      if (!this._form) this._form = this._buildAddForm();
+      if (this._form.parentNode !== this._card) this._header.after(this._form);
+      this._syncAdd();
+    } else if (this._form) {
+      this._form.remove();
+    }
+
+    const card = el("div", "body");
+    this._body.replaceWith(card);
+    this._body = card;
 
     if (this._error) {
       card.append(el("div", "message", `${this._error}.`));
@@ -509,6 +655,513 @@ class ParcelAppCard extends HTMLElement {
     if (items.length > limit) {
       card.append(el("div", "more", `${items.length - limit} more not shown`));
     }
+  }
+
+  // ---- Adding a parcel ----------------------------------------------------
+
+  _iconButton(className, icon, label) {
+    const button = el("button", `copy ${className}`);
+    button.type = "button";
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    const glyph = document.createElement("ha-icon");
+    glyph.setAttribute("icon", icon);
+    button.append(glyph);
+    return button;
+  }
+
+  _input(className, placeholder, label) {
+    const input = el("input", className);
+    input.placeholder = placeholder;
+    input.setAttribute("aria-label", label);
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    return input;
+  }
+
+  // Built once; _syncAdd shows and hides its parts. The inputs are never
+  // rebuilt, so focus and half-typed text stay put.
+  _buildAddForm() {
+    const form = el("form", "add");
+    const f = (this._addEls = {});
+
+    const field = el("div", "field");
+    f.number = this._input("number", "Add a tracking number", "Tracking number");
+    f.number.enterKeyHint = "go";
+    f.clear = this._iconButton("clear", "mdi:close", "Clear");
+    f.go = this._iconButton("go", "mdi:plus", "Add parcel");
+    f.go.type = "submit";
+    const entry = el("div", "entry");
+    entry.append(f.number, f.clear);
+    field.append(entry, f.go);
+
+    // "Detecting carrier…" while the number is checked.
+    f.detecting = el("div", "line detecting");
+    f.detecting.append(el("span", "", "Detecting carrier…"));
+
+    // "✨ DHL Express · change" when detected, "✓ DHL Express · change" when picked.
+    f.detected = el("div", "line");
+    f.spark = document.createElement("ha-icon");
+    f.spark.className = "spark";
+    f.detectedName = el("span", "carrier-name");
+    f.change = el("button", "link", "change");
+    f.change.type = "button";
+    f.detected.append(f.spark, f.detectedName, el("span", "", "·"), f.change);
+
+    // "Could be: [UPS] [FedEx]"
+    f.choices = el("div", "line");
+
+    // Search over Parcel's carrier list. The card draws its own list: the
+    // browser's <datalist> popup is missing in some app web views.
+    f.pickLine = el("div", "line");
+    const combo = el("div", "combo");
+    f.carrier = this._input("carrier", "Carrier – type to search", "Carrier");
+    f.carrier.setAttribute("role", "combobox");
+    f.carrier.setAttribute("aria-autocomplete", "list");
+    f.carrier.setAttribute("aria-controls", "carrier-menu");
+    f.carrier.setAttribute("aria-expanded", "false");
+    f.menu = el("ul", "menu");
+    f.menu.id = "carrier-menu";
+    f.menu.setAttribute("role", "listbox");
+    f.menu.hidden = true;
+    combo.append(f.carrier, f.menu);
+    f.pickLine.append(combo);
+
+    // Name, and a postcode for the carriers that need one.
+    f.extra = el("div", "line");
+    f.name = this._input("name", "Name (optional)", "Parcel name");
+    f.postcodeLink = el("button", "link", "+ postcode");
+    f.postcodeLink.type = "button";
+    f.postcodeLink.title = "Some carriers, like PostNL and DPD Germany, need the delivery postcode";
+    f.postcode = this._input("postcode", "Postcode", "Postcode");
+    f.extra.append(f.name, f.postcodeLink, f.postcode);
+
+    f.status = el("div", "status");
+    f.status.setAttribute("role", "status");
+    f.statusIcon = document.createElement("ha-icon");
+    f.statusIcon.setAttribute("icon", "mdi:check-circle-outline");
+    f.statusText = el("span");
+    f.status.append(f.statusIcon, f.statusText);
+
+    form.append(field, f.detecting, f.detected, f.choices, f.pickLine, f.extra, f.status);
+
+    f.number.addEventListener("input", () => this._numberChanged());
+    f.number.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && f.number.value) {
+        event.preventDefault();
+        this._resetAdd();
+      }
+    });
+    f.clear.addEventListener("click", () => this._resetAdd());
+    f.carrier.addEventListener("input", () => this._openMenu());
+    f.carrier.addEventListener("focus", () => this._openMenu());
+    f.carrier.addEventListener("keydown", (event) => this._menuKey(event));
+    f.carrier.addEventListener("blur", () => this._closeMenu(true));
+    f.change.addEventListener("click", () => this._choose());
+    f.postcodeLink.addEventListener("click", () => {
+      this._add.postcode = true;
+      this._syncAdd();
+      f.postcode.focus();
+    });
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      this._submitAdd();
+    });
+    return form;
+  }
+
+  _syncAdd() {
+    const f = this._addEls;
+    const add = this._add;
+    const typed = add.number.length >= MIN_TRACKING_LENGTH;
+    const showDetecting = typed && add.detecting && !add.carrier && !add.choosing;
+    const showDetected = typed && add.carrier && !add.choosing;
+    const showChoices = typed && !add.carrier && add.choices.length > 1 && !add.choosing;
+    const showPicker = typed && !showDetecting && !showDetected && !showChoices;
+
+    f.detecting.hidden = !showDetecting;
+    // Play the animation once per newly detected carrier, not on every refresh.
+    const shown = showDetected ? `${add.number}|${add.carrier.code}` : null;
+    if (shown && shown !== this._shownDetected) {
+      f.detectedName.textContent = add.carrier.name;
+      f.spark.setAttribute("icon", add.detected ? "mdi:auto-fix" : "mdi:check");
+      f.detected.classList.remove("found");
+      if (add.detected) {
+        void f.detected.offsetWidth; // restart the animation
+        f.detected.classList.add("found");
+      }
+    }
+    this._shownDetected = shown;
+    f.detected.hidden = !showDetected;
+
+    f.choices.hidden = !showChoices;
+    if (showChoices) {
+      f.choices.replaceChildren(el("span", "", "Could be:"));
+      for (const choice of add.choices) {
+        const pick = el("button", "pick", choice.name);
+        pick.type = "button";
+        pick.addEventListener("click", () => {
+          add.carrier = choice;
+          add.detected = true;
+          this._syncAdd();
+        });
+        f.choices.append(pick);
+      }
+      const other = el("button", "link", "other");
+      other.type = "button";
+      other.addEventListener("click", () => this._choose());
+      f.choices.append(other);
+    }
+
+    f.pickLine.hidden = !showPicker;
+    f.extra.hidden = !typed;
+    f.postcodeLink.hidden = add.postcode;
+    f.postcode.hidden = !add.postcode;
+
+    f.number.disabled = f.name.disabled = f.carrier.disabled = f.postcode.disabled = add.busy;
+    f.go.disabled = add.busy || !typed;
+    f.clear.hidden = add.busy || !f.number.value;
+    f.go.querySelector("ha-icon").setAttribute("icon", add.busy ? "mdi:loading" : "mdi:plus");
+
+    f.status.hidden = !add.status;
+    f.statusIcon.hidden = add.tone !== "done";
+    // Set only when the message changes, so a refresh doesn't replay its animation.
+    if (f.statusText.textContent !== (add.status || "")) {
+      f.statusText.textContent = add.status || "";
+      f.status.className = `status${add.tone ? ` ${add.tone}` : ""}`;
+    }
+  }
+
+  async _loadCarriers() {
+    if (this._carriers || !this._hass) return;
+    const message = { type: "parcelapp/carriers" };
+    if (this._config.entry_id) message.entry_id = this._config.entry_id;
+    try {
+      const { carriers } = await this._hass.callWS(message);
+      this._carriers = new Map(carriers.map((carrier) => [carrier.code, carrier]));
+    } catch (err) {
+      this._carriers = new Map();
+    }
+    if (!this._addEls.menu.hidden) this._renderMenu();
+  }
+
+  _numberChanged() {
+    const add = this._add;
+    this._clearAdded();
+    add.number = this._addEls.number.value.replace(/\s+/g, "");
+    add.status = null;
+    if (add.detected) {
+      add.carrier = null;
+      add.detected = false;
+    }
+    add.choices = [];
+    window.clearTimeout(add.detectTimer);
+    add.detecting = false;
+    if (add.number.length >= MIN_TRACKING_LENGTH) {
+      this._loadCarriers();
+      if (this._detects()) {
+        add.detecting = true;
+        add.detectTimer = window.setTimeout(() => this._detect(add.number), DETECT_DELAY_MS);
+      }
+    }
+    this._syncAdd();
+  }
+
+  // Open the carrier search, e.g. from "change" or "other". The current
+  // carrier stays until another one is picked.
+  _choose() {
+    this._add.choosing = true;
+    this._syncAdd();
+    this._addEls.carrier.value = "";
+    this._addEls.carrier.focus();
+  }
+
+  // Best matches first: an exact name or code, then names that start with
+  // the text, then a word that does, then anywhere in the name or code.
+  _matches(query) {
+    const add = this._add;
+    const text = query.trim().toLowerCase();
+    if (!text) {
+      // Nothing typed: offer the current and detected carriers, if any.
+      const seen = new Map();
+      for (const carrier of [add.carrier, ...add.choices]) if (carrier) seen.set(carrier.code, carrier);
+      return [...seen.values()];
+    }
+    const scored = [];
+    for (const carrier of (this._carriers || new Map()).values()) {
+      const name = carrier.name.toLowerCase();
+      const code = carrier.code.toLowerCase();
+      let score = null;
+      if (name === text || code === text) score = 0;
+      else if (name.startsWith(text)) score = 1;
+      else if (name.split(/[\s\-/()]+/).some((word) => word.startsWith(text))) score = 2;
+      else if (name.includes(text) || code.includes(text)) score = 3;
+      if (score !== null) scored.push([score, carrier]);
+    }
+    scored.sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name));
+    return scored.slice(0, MENU_SIZE).map(([, carrier]) => carrier);
+  }
+
+  _openMenu() {
+    this._loadCarriers();
+    this._menuItems = this._matches(this._addEls.carrier.value);
+    this._menuActive = 0;
+    this._renderMenu();
+  }
+
+  _closeMenu(fromBlur) {
+    const f = this._addEls;
+    f.menu.hidden = true;
+    f.carrier.setAttribute("aria-expanded", "false");
+    f.carrier.removeAttribute("aria-activedescendant");
+    // Leaving the search without picking keeps the carrier there was.
+    if (fromBlur && this._add.choosing && this._add.carrier) {
+      this._add.choosing = false;
+      this._syncAdd();
+    }
+  }
+
+  _renderMenu() {
+    const f = this._addEls;
+    const items = this._menuItems || [];
+    const query = f.carrier.value.trim();
+    const rows = items.map((carrier, index) => {
+      const row = el("li");
+      row.id = `carrier-option-${index}`;
+      row.setAttribute("role", "option");
+      row.setAttribute("aria-selected", String(index === this._menuActive));
+      if (index === this._menuActive) row.classList.add("active");
+      row.append(this._highlight(carrier.name, query), el("span", "code", carrier.code));
+      // Keep focus in the search box, or its blur would close the list first.
+      row.addEventListener("pointerdown", (event) => event.preventDefault());
+      row.addEventListener("click", () => this._pick(carrier));
+      return row;
+    });
+    if (!rows.length) {
+      const count = this._carriers ? this._carriers.size : 0;
+      let hint = "Loading carriers…";
+      if (query) hint = `No carrier matches “${query}”`;
+      else if (count) hint = `Type to search ${count} carriers`;
+      const row = el("li", "hint", hint);
+      row.addEventListener("pointerdown", (event) => event.preventDefault());
+      rows.push(row);
+    }
+    f.menu.replaceChildren(...rows);
+    f.menu.hidden = false;
+    f.carrier.setAttribute("aria-expanded", "true");
+    if (items.length) f.carrier.setAttribute("aria-activedescendant", `carrier-option-${this._menuActive}`);
+    else f.carrier.removeAttribute("aria-activedescendant");
+    // Keep the highlighted row in view by scrolling the list only, never the
+    // dashboard around it.
+    const active = f.menu.querySelector(".active");
+    if (active) {
+      if (active.offsetTop < f.menu.scrollTop) f.menu.scrollTop = active.offsetTop;
+      const bottom = active.offsetTop + active.offsetHeight - f.menu.clientHeight;
+      if (bottom > f.menu.scrollTop) f.menu.scrollTop = bottom;
+    }
+  }
+
+  // The name with the typed text in bold.
+  _highlight(name, query) {
+    const span = el("span");
+    const at = query ? name.toLowerCase().indexOf(query.toLowerCase()) : -1;
+    if (at < 0) {
+      span.textContent = name;
+      return span;
+    }
+    span.append(
+      name.slice(0, at),
+      el("mark", "", name.slice(at, at + query.length)),
+      name.slice(at + query.length),
+    );
+    return span;
+  }
+
+  _menuKey(event) {
+    const items = this._menuItems || [];
+    const f = this._addEls;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (f.menu.hidden) return this._openMenu();
+      if (!items.length) return;
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      this._menuActive = (this._menuActive + step + items.length) % items.length;
+      this._renderMenu();
+    } else if (event.key === "Enter") {
+      // Enter picks a carrier; it never submits from here.
+      event.preventDefault();
+      if (!f.menu.hidden && items[this._menuActive]) this._pick(items[this._menuActive]);
+    } else if (event.key === "Escape" && !f.menu.hidden) {
+      event.preventDefault();
+      event.stopPropagation();
+      this._closeMenu(true);
+    }
+  }
+
+  _pick(carrier) {
+    const add = this._add;
+    add.carrier = carrier;
+    add.detected = false;
+    add.choosing = false;
+    add.status = null;
+    this._addEls.carrier.value = "";
+    this._closeMenu(false);
+    this._syncAdd();
+    // On to the name, the next thing to fill in.
+    this._addEls.name.focus();
+  }
+
+  // Back out of adding: empty every field and fold the form up again.
+  _resetAdd() {
+    const f = this._addEls;
+    window.clearTimeout(this._add.detectTimer);
+    this._clearAdded();
+    this._add = this._emptyAdd();
+    for (const input of [f.number, f.carrier, f.name, f.postcode]) input.value = "";
+    this._closeMenu(false);
+    this._syncAdd();
+    f.number.focus();
+  }
+
+  // Whether the card guesses the carrier from the number (the default).
+  _detects() {
+    return this._config.carrier !== "manual";
+  }
+
+  async _detect(number) {
+    const add = this._add;
+    add.detectFor = number;
+    let matches = [];
+    try {
+      const result = await this._hass.callWS({
+        type: "call_service",
+        domain: "parcelapp",
+        service: "detect_carrier",
+        service_data: { tracking_number: number },
+        return_response: true,
+      });
+      matches = (result.response && result.response.matches) || [];
+    } catch (err) {
+      matches = [];
+    }
+    await this._loadCarriers();
+    // The user kept typing, or already chose a carrier themselves.
+    if (add.detectFor !== number || add.number !== number) return;
+    add.detecting = false;
+    if (add.carrier && !add.detected) {
+      this._syncAdd();
+      return;
+    }
+
+    // Keep carriers Parcel knows, once each, best first.
+    const known = this._carriers.size ? this._carriers : null;
+    const seen = new Map();
+    for (const match of matches) {
+      if (match.confidence < SURE_CONFIDENCE || seen.has(match.carrier_code)) continue;
+      if (known && !known.has(match.carrier_code)) continue;
+      const carrier = known ? known.get(match.carrier_code) : { code: match.carrier_code, name: match.carrier_name };
+      seen.set(match.carrier_code, carrier);
+    }
+    const found = [...seen.values()];
+    add.choosing = false;
+    if (found.length === 1) {
+      add.carrier = found[0];
+      add.detected = true;
+    } else {
+      add.choices = found;
+    }
+    this._syncAdd();
+  }
+
+  // The device behind the account the card adds to. Without an account in
+  // the card's settings, that only works when there is just one.
+  _addDevice() {
+    const devices = Object.values((this._hass && this._hass.devices) || {}).filter((device) =>
+      (device.identifiers || []).some(([domain]) => domain === "parcelapp"),
+    );
+    if (!this._config.entry_id) return devices.length === 1 ? devices[0] : null;
+    return devices.find((device) =>
+      device.identifiers.some(([domain, id]) => domain === "parcelapp" && id === this._config.entry_id),
+    );
+  }
+
+  // The "Added" message slides in, stays a few seconds, then fades away.
+  _showAdded(message) {
+    this._clearAdded();
+    this._add.status = message;
+    this._add.tone = "done";
+    this._syncAdd();
+    this._addedTimer = window.setTimeout(() => {
+      this._addEls.status.classList.add("leaving");
+      this._addedTimer = window.setTimeout(() => {
+        this._add.status = null;
+        this._syncAdd();
+      }, 300);
+    }, ADDED_MS);
+  }
+
+  _clearAdded() {
+    window.clearTimeout(this._addedTimer);
+    if (this._addEls) this._addEls.status.classList.remove("leaving");
+  }
+
+  async _submitAdd() {
+    const add = this._add;
+    const f = this._addEls;
+    if (add.busy || add.number.length < MIN_TRACKING_LENGTH) return;
+    // Enter pressed before detection ran: detect now instead of asking.
+    if (!add.carrier && this._detects() && add.detectFor !== add.number) {
+      window.clearTimeout(add.detectTimer);
+      await this._detect(add.number);
+    }
+    if (!add.carrier) {
+      add.choosing = true;
+      add.status = "Pick a carrier first.";
+      add.tone = "error";
+      this._syncAdd();
+      f.carrier.focus();
+      return;
+    }
+    const device = this._addDevice();
+    if (!device) {
+      add.status = "Choose a Parcel account in the card settings to add parcels.";
+      add.tone = "error";
+      this._syncAdd();
+      return;
+    }
+    const name = f.name.value.trim() || add.number;
+    const data = {
+      device_id: device.id,
+      tracking_number: add.number,
+      parcel_name: name,
+      courier: add.carrier.code,
+    };
+    const postcode = f.postcode.value.trim();
+    if (add.postcode && postcode) data.postcode = postcode;
+
+    this._clearAdded();
+    add.busy = true;
+    add.status = null;
+    this._syncAdd();
+    try {
+      await this._hass.callWS({
+        type: "call_service",
+        domain: "parcelapp",
+        service: "add_parcel",
+        service_data: data,
+        return_response: true,
+      });
+      window.clearTimeout(add.detectTimer);
+      this._add = this._emptyAdd();
+      for (const input of [f.number, f.carrier, f.name, f.postcode]) input.value = "";
+      this._showAdded(`Added “${name}” (${add.carrier.name}). It shows up after the next update.`);
+      return;
+    } catch (err) {
+      add.busy = false;
+      add.status = (err && err.message) || "Could not add the parcel.";
+      add.tone = "error";
+    }
+    this._syncAdd();
   }
 }
 
