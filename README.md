@@ -49,7 +49,7 @@ Add it from the dashboard editor (**Add card** > search for "Parcel card"), or i
 
 ```yaml
 type: custom:parcelapp-card
-show_add: true
+add_parcel: true
 ```
 
 | Option | Default | Description |
@@ -58,12 +58,12 @@ show_add: true
 | `delivered` | `1_day` | How long delivered parcels stay on the card: `hide`, `1_day`, `3_days`, `7_days` or `always`. With `1_day`, a parcel delivered today is gone tomorrow. |
 | `max_items` | all | Maximum number of parcels to show. |
 | `entry_id` | all accounts | Limit the card to one Parcel account when several are set up. |
-| `show_add` | `false` | Show a field for adding parcels. |
-| `carrier` | `detect` | How the carrier is chosen when adding: `detect` fills it in from the tracking number, `manual` always lets you pick it. |
+| `add_parcel` | `false` | Show a field for adding parcels. |
+| `carrier_selection` | `detect` | How the carrier is chosen when adding: `detect` fills it in from the tracking number, `manual` always lets you pick it. |
 
 ### Adding parcels from the card
 
-With `show_add: true`, the card shows a field for a tracking number:
+With `add_parcel: true`, the card shows a field for a tracking number:
 
 -   The carrier is detected as you type. When several carriers fit the number, pick one of the suggestions.
 -   Click **change**, or start typing when nothing was detected, to search all of Parcel's carriers by name.

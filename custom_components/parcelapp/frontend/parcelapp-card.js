@@ -252,9 +252,9 @@ class ParcelAppCard extends HTMLElement {
         },
         { name: "max_items", selector: { number: { min: 1, max: 50, mode: "box" } } },
         { name: "entry_id", selector: { config_entry: { integration: "parcelapp" } } },
-        { name: "show_add", selector: { boolean: {} } },
+        { name: "add_parcel", selector: { boolean: {} } },
         {
-          name: "carrier",
+          name: "carrier_selection",
           selector: {
             select: {
               mode: "dropdown",
@@ -272,8 +272,8 @@ class ParcelAppCard extends HTMLElement {
           delivered: "Delivered parcels (hidden after 1 day when empty)",
           max_items: "Maximum parcels shown",
           entry_id: "Parcel account (all accounts when empty)",
-          show_add: "Show a field to add parcels",
-          carrier: "Carrier when adding (detected when empty)",
+          add_parcel: "Show a field to add parcels",
+          carrier_selection: "Carrier when adding (detected when empty)",
         })[field.name],
     };
   }
@@ -285,8 +285,8 @@ class ParcelAppCard extends HTMLElement {
     if (config.delivered !== undefined && !(config.delivered in DELIVERED_MODES)) {
       throw new Error(`delivered must be one of: ${Object.keys(DELIVERED_MODES).join(", ")}`);
     }
-    if (config.carrier !== undefined && !["detect", "manual"].includes(config.carrier)) {
-      throw new Error("carrier must be one of: detect, manual");
+    if (config.carrier_selection !== undefined && !["detect", "manual"].includes(config.carrier_selection)) {
+      throw new Error("carrier_selection must be one of: detect, manual");
     }
     this._config = { title: "Parcels", ...config };
     this._render();
@@ -611,7 +611,7 @@ class ParcelAppCard extends HTMLElement {
     this._header.replaceWith(header);
     this._header = header;
 
-    if (this._config.show_add) {
+    if (this._config.add_parcel) {
       if (!this._form) this._form = this._buildAddForm();
       if (this._form.parentNode !== this._card) this._header.after(this._form);
       this._syncAdd();
@@ -1025,7 +1025,7 @@ class ParcelAppCard extends HTMLElement {
 
   // Whether the card guesses the carrier from the number (the default).
   _detects() {
-    return this._config.carrier !== "manual";
+    return this._config.carrier_selection !== "manual";
   }
 
   async _detect(number) {
