@@ -253,18 +253,6 @@ class ParcelAppCard extends HTMLElement {
         { name: "max_items", selector: { number: { min: 1, max: 50, mode: "box" } } },
         { name: "entry_id", selector: { config_entry: { integration: "parcelapp" } } },
         { name: "add_parcel", selector: { boolean: {} } },
-        {
-          name: "carrier_selection",
-          selector: {
-            select: {
-              mode: "dropdown",
-              options: [
-                { value: "detect", label: "Detect from the tracking number" },
-                { value: "manual", label: "Always choose by hand" },
-              ],
-            },
-          },
-        },
       ],
       computeLabel: (field) =>
         ({
@@ -273,7 +261,6 @@ class ParcelAppCard extends HTMLElement {
           max_items: "Maximum parcels shown",
           entry_id: "Parcel account (all accounts when empty)",
           add_parcel: "Show a field to add parcels",
-          carrier_selection: "Carrier when adding (detected when empty)",
         })[field.name],
     };
   }
@@ -284,9 +271,6 @@ class ParcelAppCard extends HTMLElement {
     }
     if (config.delivered !== undefined && !(config.delivered in DELIVERED_MODES)) {
       throw new Error(`delivered must be one of: ${Object.keys(DELIVERED_MODES).join(", ")}`);
-    }
-    if (config.carrier_selection !== undefined && !["detect", "manual"].includes(config.carrier_selection)) {
-      throw new Error("carrier_selection must be one of: detect, manual");
     }
     this._config = { title: "Parcels", ...config };
     this._render();
@@ -859,10 +843,8 @@ class ParcelAppCard extends HTMLElement {
     add.detecting = false;
     if (add.number.length >= MIN_TRACKING_LENGTH) {
       this._loadCarriers();
-      if (this._detects()) {
-        add.detecting = true;
-        add.detectTimer = window.setTimeout(() => this._detect(add.number), DETECT_DELAY_MS);
-      }
+      add.detecting = true;
+      add.detectTimer = window.setTimeout(() => this._detect(add.number), DETECT_DELAY_MS);
     }
     this._syncAdd();
   }
@@ -1023,11 +1005,6 @@ class ParcelAppCard extends HTMLElement {
     f.number.focus();
   }
 
-  // Whether the card guesses the carrier from the number (the default).
-  _detects() {
-    return this._config.carrier_selection !== "manual";
-  }
-
   async _detect(number) {
     const add = this._add;
     add.detectFor = number;
@@ -1110,7 +1087,7 @@ class ParcelAppCard extends HTMLElement {
     const f = this._addEls;
     if (add.busy || add.number.length < MIN_TRACKING_LENGTH) return;
     // Enter pressed before detection ran: detect now instead of asking.
-    if (!add.carrier && this._detects() && add.detectFor !== add.number) {
+    if (!add.carrier && add.detectFor !== add.number) {
       window.clearTimeout(add.detectTimer);
       await this._detect(add.number);
     }

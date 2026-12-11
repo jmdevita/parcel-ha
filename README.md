@@ -59,7 +59,6 @@ add_parcel: true
 | `max_items` | all | Maximum number of parcels to show. |
 | `entry_id` | all accounts | Limit the card to one Parcel account when several are set up. |
 | `add_parcel` | `false` | Show a field for adding parcels. |
-| `carrier_selection` | `detect` | How the carrier is chosen when adding: `detect` fills it in from the tracking number, `manual` always lets you pick it. |
 
 ### Adding parcels from the card
 
