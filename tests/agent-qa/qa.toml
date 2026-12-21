@@ -3,8 +3,9 @@
 [integration]
 domain = "parcelapp"
 path = "custom_components/parcelapp"
-# Answers to the config flow's one step. The key is fake: HA only ever talks to the fake API.
-entry = { api_key = "fake-key", account_token = "" }
+# Answers to the config flow's one step. Both are fake: HA only ever talks to the fake API.
+# The account token is what edit_parcel and delete_parcel need.
+entry = { api_key = "fake-key", account_token = "fake-token" }
 
 [ha]
 version = "stable"
