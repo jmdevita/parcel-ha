@@ -49,7 +49,7 @@ async def test_invalid_api_key_shows_error(hass: HomeAssistant, aioclient_mock) 
     result = await _submit(hass)
 
     assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {"base": "Invalid API Key"}
+    assert result["errors"] == {"base": "invalid_api_key"}
 
 
 @pytest.mark.asyncio
@@ -60,7 +60,7 @@ async def test_connection_error_shows_error(hass: HomeAssistant, aioclient_mock)
     result = await _submit(hass)
 
     assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {"base": "Could not connect to the API"}
+    assert result["errors"] == {"base": "cannot_connect"}
 
 
 @pytest.mark.asyncio

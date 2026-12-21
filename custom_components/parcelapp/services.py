@@ -11,6 +11,7 @@ from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.translation import async_get_translations
 
 from .carrier_detection import CarrierDetector
 from .const import (
@@ -54,7 +55,22 @@ DELETE_PARCEL_SCHEMA = vol.Schema(
     }
 )
 
-EDIT_PARCEL_SCHEMA = vol.Schema(
+# These fields were camelCase, which Home Assistant cannot translate. The old
+# names still work, so existing automations keep running.
+RENAMED_EDIT_FIELDS = {"oldNumber": OLD_NUMBER, "oldType": OLD_TYPE}
+
+
+def _accept_renamed_edit_fields(data: dict) -> dict:
+    """Move values given under a field's old name to its new one."""
+    data = dict(data)
+    for old, new in RENAMED_EDIT_FIELDS.items():
+        if old in data:
+            value = data.pop(old)
+            data.setdefault(new, value)
+    return data
+
+
+EDIT_PARCEL_FIELDS = vol.Schema(
     {
         vol.Required("device_id"): cv.string,
         vol.Required(PARCEL_NAME): cv.string,
@@ -64,6 +80,7 @@ EDIT_PARCEL_SCHEMA = vol.Schema(
         vol.Required(OLD_TYPE): cv.string,
     }
 )
+EDIT_PARCEL_SCHEMA = vol.All(_accept_renamed_edit_fields, EDIT_PARCEL_FIELDS)
 
 DETECT_CARRIER_SCHEMA = vol.Schema(
     {
@@ -87,95 +104,68 @@ async def async_get_config_entry_from_device_id(hass: HomeAssistant, device_id: 
     return None
 
 
+def _error(key: str, **placeholders: object) -> HomeAssistantError:
+    """Return an error whose message comes from the translation files."""
+    return HomeAssistantError(
+        translation_domain=DOMAIN,
+        translation_key=key,
+        translation_placeholders={k: str(v) for k, v in placeholders.items()},
+    )
+
+
 async def async_create_notification(
     hass: HomeAssistant,
-    title: str,
-    message: str,
-    notification_id: str,
+    action: str,
+    tracking_number: str,
+    parcel_name: str = "",
 ) -> None:
-    """Create a persistent notification in Home Assistant."""
+    """Create a persistent notification saying a parcel was added, edited or deleted.
+
+    Home Assistant does not translate notifications in the browser, so they are
+    written in the server's language.
+    """
+    strings = await async_get_translations(
+        hass, hass.config.language, "common", [DOMAIN]
+    )
+    prefix = f"component.{DOMAIN}.common.notification_{action}"
     await hass.services.async_call(
         "persistent_notification",
         "create",
         {
-            "title": title,
-            "message": message,
-            "notification_id": notification_id,
+            "title": strings[f"{prefix}_title"],
+            "message": strings[f"{prefix}_message"].format(
+                parcel_name=parcel_name, tracking_number=tracking_number
+            ),
+            "notification_id": f"parcelapp_{action}_{tracking_number}",
         },
     )
 
 
-def get_http_error_message(
+def get_http_error(
     status_code: int,
     operation: str,
     auth_type: str = "api_key",
-    parcel_name: str | None = None,
-    tracking_number: str | None = None,
-    carrier: str | None = None,
-) -> str:
-    """Generate user-friendly error messages based on HTTP status codes."""
-
-    auth_credential = "API key" if auth_type == "api_key" else "account token"
-
-    # Build context string for the error message
-    context = ""
-    if parcel_name and tracking_number:
-        context = f"'{parcel_name}' (tracking: {tracking_number})"
-    elif tracking_number:
-        context = f"(tracking: {tracking_number})"
-
+    parcel_name: str = "",
+    tracking_number: str = "",
+) -> HomeAssistantError:
+    """Return a user-friendly error for an HTTP status code."""
     if status_code == 400:
-        if operation == "add":
-            return (
-                f"Failed to add parcel {context}. "
-                f"The Parcel App API rejected the request (HTTP 400 - Bad Request).\n"
-                f"Please verify the tracking number and carrier code are correct."
-            )
-        if operation == "delete":
-            return (
-                f"Failed to delete parcel {context}. "
-                f"Bad request (HTTP 400). Please verify the tracking number and type are correct."
-            )
-
-        return (
-            f"Failed to edit parcel {context}. "
-            f"Bad request (HTTP 400). Please verify the tracking number and carrier code are correct."
-        )
-
-    if status_code in {401, 403}:
-        return (
-            f"Authentication failed (HTTP {status_code}). "
-            f"Your {auth_credential} may be invalid or expired. Please reconfigure the integration."
-        )
-
-    if status_code == 404:
-        if operation == "delete":
-            return (
-                f"Parcel not found (HTTP 404). "
-                f"The parcel with tracking number '{tracking_number}' may have already been deleted."
-            )
-        if operation == "edit":
-            return (
-                "Parcel not found (HTTP 404). "
-                "The original parcel may not exist or has already been modified."
-            )
-        return "Resource not found (HTTP 404)."
-
-    if status_code == 429:
-        return (
-            "Rate limit exceeded (HTTP 429). "
-            "The Parcel App API allows 20 requests per hour. Please try again later."
-        )
-
-    if status_code >= 500:
-        return (
-            f"Parcel App server error (HTTP {status_code}). "
-            f"The service may be temporarily unavailable. Please try again later."
-        )
-
-    return (
-        f"Failed to communicate with Parcel App API (HTTP {status_code}). "
-        f"Please check your internet connection and try again."
+        key = f"{operation}_bad_request"
+    elif status_code in {401, 403}:
+        key = f"auth_failed_{auth_type}"
+    elif status_code == 404:
+        key = f"{operation}_not_found" if operation in {"delete", "edit"} else "not_found"
+    elif status_code == 429:
+        key = "rate_limited"
+    elif status_code >= 500:
+        key = "server_error"
+    else:
+        key = "communication_failed"
+    return _error(
+        key,
+        status=status_code,
+        parcel_name=parcel_name,
+        tracking_number=tracking_number,
     )
 
 
@@ -203,20 +193,17 @@ def _resolve_courier(
 
     matches = detector.detect(tracking_number)
     if not matches:
-        raise HomeAssistantError(
-            f"Could not auto-detect carrier for tracking number '{tracking_number}'. "
-            f"Please provide the 'courier' field manually. "
-            f"See {CARRIER_CODE_ENDPOINT} for supported carrier codes."
+        raise _error(
+            "carrier_not_detected",
+            tracking_number=tracking_number,
+            supported_carriers_url=CARRIER_CODE_ENDPOINT,
         )
 
     # Filter to matches that have a Parcel app mapping
     mapped = [m for m in matches if m.parcel_app_code is not None]
     if not mapped:
         names = ", ".join(m.carrier_name for m in matches)
-        raise HomeAssistantError(
-            f"Detected carrier(s) [{names}] but none map to a supported Parcel app code. "
-            f"Please provide the 'courier' field manually."
-        )
+        raise _error("carrier_not_supported", carriers=names)
 
     high_confidence = [m for m in mapped if m.confidence >= 0.8]
 
@@ -235,9 +222,8 @@ def _resolve_courier(
                 seen.add(m.parcel_app_code)
                 options_parts.append(f"{m.parcel_app_code} ({m.carrier_name})")
         options = ", ".join(options_parts)
-        raise HomeAssistantError(
-            f"Multiple carriers match tracking number '{tracking_number}': {options}. "
-            f"Please provide the 'courier' field to disambiguate."
+        raise _error(
+            "carrier_ambiguous", tracking_number=tracking_number, carriers=options
         )
     else:
         best = mapped[0]
@@ -269,14 +255,12 @@ async def async_register_services(hass: HomeAssistant):
         config_entry = await async_get_config_entry_from_device_id(hass, device_id)
         if not config_entry:
             _LOGGER.error("Config entry not found for device: %s", device_id)
-            raise HomeAssistantError("Config entry not found for device")
+            raise _error("device_config_entry_not_found")
 
         api_key = config_entry.data.get("api_key", "")
         if not api_key:
             _LOGGER.error("API key not found for device: %s", device_id)
-            raise HomeAssistantError(
-                "API key not configured. Please reconfigure the integration with your API key."
-            )
+            raise _error("api_key_not_configured")
 
         parcel_name = call.data[PARCEL_NAME]
         tracking_number = str(call.data[TRACKING_NUMBER])
@@ -333,9 +317,11 @@ async def async_register_services(hass: HomeAssistant):
                             courier,
                             api_error,
                         )
-                        raise HomeAssistantError(
-                            f"Failed to add parcel '{parcel_name}' (tracking: {tracking_number}). "
-                            f"The Parcel App API returned an error: {api_error}"
+                        raise _error(
+                            "add_failed",
+                            parcel_name=parcel_name,
+                            tracking_number=tracking_number,
+                            error=api_error,
                         )
                 response.raise_for_status()
                 result = await response.json()
@@ -350,10 +336,7 @@ async def async_register_services(hass: HomeAssistant):
 
                     # Create success notification
                     await async_create_notification(
-                        hass,
-                        title="Parcel Added Successfully",
-                        message=f"Successfully added parcel '{parcel_name}' with tracking number {tracking_number}",
-                        notification_id=f"parcelapp_add_{tracking_number}",
+                        hass, "add", tracking_number, parcel_name
                     )
 
                     result = {
@@ -374,9 +357,11 @@ async def async_register_services(hass: HomeAssistant):
                         courier,
                         error_msg,
                     )
-                    raise HomeAssistantError(
-                        f"Failed to add parcel '{parcel_name}' (tracking: {tracking_number}). "
-                        f"The Parcel App API returned an error: {error_msg}"
+                    raise _error(
+                        "add_failed",
+                        parcel_name=parcel_name,
+                        tracking_number=tracking_number,
+                        error=error_msg,
                     )
 
         except HomeAssistantError:
@@ -390,18 +375,16 @@ async def async_register_services(hass: HomeAssistant):
                 tracking_number,
                 courier,
             )
-            error_msg = get_http_error_message(
+            raise get_http_error(
                 status_code=err.status,
                 operation="add",
                 auth_type="api_key",
                 parcel_name=parcel_name,
                 tracking_number=tracking_number,
-                carrier=courier,
-            )
-            raise HomeAssistantError(error_msg) from err
+            ) from err
         except json.JSONDecodeError as err:
             _LOGGER.error("Failed to parse API response: %s", err)
-            raise HomeAssistantError("Received invalid response from Parcel App API") from err
+            raise _error("invalid_response") from err
         except Exception as err:
             _LOGGER.error(
                 "Unexpected error during API call: %s. Parcel: %s, Tracking: %s, Carrier: %s",
@@ -410,7 +393,7 @@ async def async_register_services(hass: HomeAssistant):
                 tracking_number,
                 courier,
             )
-            raise HomeAssistantError(f"Unexpected error: {err}") from err
+            raise _error("unexpected_error", error=err) from err
 
     async def async_delete_parcel(call: ServiceCall):
         """Delete a parcel from ParcelApp (using workaround API)."""
@@ -421,7 +404,7 @@ async def async_register_services(hass: HomeAssistant):
         config_entries_list = hass.config_entries.async_entries(DOMAIN)
         if not config_entries_list:
             _LOGGER.error("No config entry found for parcelapp domain")
-            raise HomeAssistantError("No config entry found")
+            raise _error("config_entry_not_found")
 
         config_entry = config_entries_list[0]
         account_token = config_entry.data.get("account_token", "")
@@ -430,9 +413,7 @@ async def async_register_services(hass: HomeAssistant):
             _LOGGER.error(
                 "Account token not configured. Delete service requires account_token"
             )
-            raise HomeAssistantError(
-                "Account token not configured. Please reconfigure the integration."
-            )
+            raise _error("account_token_not_configured")
 
         # Prepare the payload for the API call
         payload = {
@@ -463,9 +444,7 @@ async def async_register_services(hass: HomeAssistant):
                         tracking_number,
                         parcel_type,
                     )
-                    raise HomeAssistantError(
-                        f"Failed to delete parcel (tracking: {tracking_number})"
-                    )
+                    raise _error("delete_failed", tracking_number=tracking_number)
 
                 _LOGGER.info(
                     "Successfully deleted parcel. Tracking: %s, Type: %s",
@@ -475,10 +454,7 @@ async def async_register_services(hass: HomeAssistant):
 
                 # Create success notification
                 await async_create_notification(
-                    hass,
-                    title="Parcel Deleted Successfully",
-                    message=f"Successfully deleted parcel with tracking number {tracking_number}",
-                    notification_id=f"parcelapp_delete_{tracking_number}",
+                    hass, "delete", tracking_number
                 )
 
                 return {
@@ -497,13 +473,12 @@ async def async_register_services(hass: HomeAssistant):
                 tracking_number,
                 parcel_type,
             )
-            error_msg = get_http_error_message(
+            raise get_http_error(
                 status_code=err.status,
                 operation="delete",
                 auth_type="account_token",
                 tracking_number=tracking_number,
-            )
-            raise HomeAssistantError(error_msg) from err
+            ) from err
         except Exception as err:
             _LOGGER.error(
                 "Unexpected error during API call: %s. Tracking: %s, Type: %s",
@@ -511,7 +486,7 @@ async def async_register_services(hass: HomeAssistant):
                 tracking_number,
                 parcel_type,
             )
-            raise HomeAssistantError(f"Unexpected error: {err}") from err
+            raise _error("unexpected_error", error=err) from err
 
     async def async_edit_parcel(call: ServiceCall):
         """Edit a parcel in ParcelApp (BETA)."""
@@ -527,7 +502,7 @@ async def async_register_services(hass: HomeAssistant):
         config_entries_list = hass.config_entries.async_entries(DOMAIN)
         if not config_entries_list:
             _LOGGER.error("No config entry found for parcelapp domain")
-            raise HomeAssistantError("No config entry found")
+            raise _error("config_entry_not_found")
 
         config_entry = config_entries_list[0]
         account_token = config_entry.data.get("account_token", "")
@@ -536,9 +511,7 @@ async def async_register_services(hass: HomeAssistant):
             _LOGGER.error(
                 "Account token not configured. Edit service requires account_token"
             )
-            raise HomeAssistantError(
-                "Account token not configured. Please reconfigure the integration."
-            )
+            raise _error("account_token_not_configured")
 
         # Prepare the payload for the API call
         payload = {
@@ -571,8 +544,10 @@ async def async_register_services(hass: HomeAssistant):
                         tracking_number,
                         courier,
                     )
-                    raise HomeAssistantError(
-                        f"Failed to edit parcel '{parcel_name}' (tracking: {tracking_number})"
+                    raise _error(
+                        "edit_failed",
+                        parcel_name=parcel_name,
+                        tracking_number=tracking_number,
                     )
 
                 _LOGGER.info(
@@ -584,10 +559,7 @@ async def async_register_services(hass: HomeAssistant):
 
                 # Create success notification
                 await async_create_notification(
-                    hass,
-                    title="Parcel Edited Successfully",
-                    message=f"Successfully edited parcel '{parcel_name}' with tracking number {tracking_number}",
-                    notification_id=f"parcelapp_edit_{tracking_number}",
+                    hass, "edit", tracking_number, parcel_name
                 )
 
                 result = {
@@ -612,15 +584,13 @@ async def async_register_services(hass: HomeAssistant):
                 parcel_name,
                 tracking_number,
             )
-            error_msg = get_http_error_message(
+            raise get_http_error(
                 status_code=err.status,
                 operation="edit",
                 auth_type="account_token",
                 parcel_name=parcel_name,
                 tracking_number=tracking_number,
-                carrier=courier,
-            )
-            raise HomeAssistantError(error_msg) from err
+            ) from err
         except Exception as err:
             _LOGGER.error(
                 "Unexpected error during API call: %s. Parcel: %s, Tracking: %s",
@@ -628,7 +598,7 @@ async def async_register_services(hass: HomeAssistant):
                 parcel_name,
                 tracking_number,
             )
-            raise HomeAssistantError(f"Unexpected error: {err}") from err
+            raise _error("unexpected_error", error=err) from err
 
     async def async_detect_carrier(call: ServiceCall):
         """Detect carrier from a tracking number."""

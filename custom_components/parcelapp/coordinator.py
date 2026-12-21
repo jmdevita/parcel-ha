@@ -151,7 +151,8 @@ class ParcelUpdateCoordinator(DataUpdateCoordinator):
                     self.update_interval = timedelta(seconds=backoff)
                     return self._cached_data
                 raise UpdateFailed(
-                    "Rate limited by Parcel API (429) and no cached data available."
+                    translation_domain=DOMAIN,
+                    translation_key="rate_limited_no_cache",
                 )
 
             self._consecutive_429s = 0
@@ -180,4 +181,8 @@ class ParcelUpdateCoordinator(DataUpdateCoordinator):
                     "Error fetching data from API: %s. Returning cached data.", err
                 )
                 return self._cached_data
-            raise UpdateFailed(f"Error fetching data from API: {err}") from err
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="fetch_failed",
+                translation_placeholders={"error": str(err)},
+            ) from err

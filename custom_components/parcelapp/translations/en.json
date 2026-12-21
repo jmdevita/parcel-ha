@@ -9,6 +9,10 @@
                     "account_token": "Account Token (Optional) | BETA"
                 }
             }
+        },
+        "error": {
+            "invalid_api_key": "Invalid API key",
+            "cannot_connect": "Could not connect to the Parcel API"
         }
     },
     "options": {
@@ -27,6 +31,10 @@
                     "default_postcode": "Postcode of your delivery address. Sent with add_parcel when the call has none; Parcel records it only for carriers that need it (e.g. DPD Germany, PostNL)."
                 }
             }
+        },
+        "error": {
+            "invalid_api_key": "Invalid API key",
+            "cannot_connect": "Could not connect to the Parcel API"
         }
     },
     "services": {
@@ -34,6 +42,10 @@
             "name": "Add Parcel",
             "description": "Add a new parcel to ParcelApp for tracking",
             "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The Parcel App device to use."
+                },
                 "parcel_name": {
                     "name": "Parcel Name",
                     "description": "The name of the parcel to track"
@@ -57,6 +69,10 @@
                 "email": {
                     "name": "Email",
                     "description": "Email associated with the order. Required by some services (e.g. Apple Store); ignored by the others."
+                },
+                "send_push_confirmation": {
+                    "name": "Send Push Notification",
+                    "description": "Send a push notification when the parcel is added"
                 }
             }
         },
@@ -64,6 +80,10 @@
             "name": "Delete Parcel",
             "description": "Delete a parcel from ParcelApp",
             "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The Parcel App device to use."
+                },
                 "tracking_number": {
                     "name": "Tracking Number",
                     "description": "The tracking number of the parcel to delete"
@@ -78,6 +98,10 @@
             "name": "Edit Parcel",
             "description": "Edit an existing parcel in ParcelApp",
             "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The Parcel App device to use."
+                },
                 "parcel_name": {
                     "name": "Parcel Name",
                     "description": "The updated name of the parcel"
@@ -95,8 +119,8 @@
                     "description": "The original tracking number of the parcel"
                 },
                 "old_type": {
-                    "name": "Old Type",
-                    "description": "The original type of the parcel (e.g., package)"
+                    "name": "Old Courier",
+                    "description": "The current courier key of the parcel to edit"
                 }
             }
         },
@@ -110,5 +134,174 @@
                 }
             }
         }
+    },
+    "entity": {
+        "sensor": {
+            "recent_shipment": {
+                "name": "Recent Shipment"
+            },
+            "active_shipment": {
+                "name": "Active Shipment"
+            },
+            "collection_shipment": {
+                "name": "Collection Shipment"
+            },
+            "raw_shipment_data": {
+                "name": "Raw Shipment Data"
+            },
+            "normalized_shipment_data": {
+                "name": "Normalized Shipment Data"
+            }
+        }
+    },
+    "exceptions": {
+        "account_token_not_configured": {
+            "message": "Account token not configured. Please reconfigure the integration."
+        },
+        "add_bad_request": {
+            "message": "Failed to add parcel \"{parcel_name}\" (tracking: {tracking_number}). The Parcel App API rejected the request (HTTP 400 - Bad Request). Please verify the tracking number and carrier code are correct."
+        },
+        "add_failed": {
+            "message": "Failed to add parcel \"{parcel_name}\" (tracking: {tracking_number}). The Parcel App API returned an error: {error}"
+        },
+        "api_key_not_configured": {
+            "message": "API key not configured. Please reconfigure the integration with your API key."
+        },
+        "auth_failed_account_token": {
+            "message": "Authentication failed (HTTP {status}). Your account token may be invalid or expired. Please reconfigure the integration."
+        },
+        "auth_failed_api_key": {
+            "message": "Authentication failed (HTTP {status}). Your API key may be invalid or expired. Please reconfigure the integration."
+        },
+        "carrier_ambiguous": {
+            "message": "Multiple carriers match tracking number \"{tracking_number}\": {carriers}. Please provide the courier field to disambiguate."
+        },
+        "carrier_not_detected": {
+            "message": "Could not auto-detect carrier for tracking number \"{tracking_number}\". Please provide the courier field manually. See {supported_carriers_url} for supported carrier codes."
+        },
+        "carrier_not_supported": {
+            "message": "Detected carrier(s) [{carriers}] but none map to a supported Parcel app code. Please provide the courier field manually."
+        },
+        "communication_failed": {
+            "message": "Failed to communicate with Parcel App API (HTTP {status}). Please check your internet connection and try again."
+        },
+        "config_entry_not_found": {
+            "message": "No config entry found"
+        },
+        "delete_bad_request": {
+            "message": "Failed to delete parcel (tracking: {tracking_number}). Bad request (HTTP 400). Please verify the tracking number and type are correct."
+        },
+        "delete_failed": {
+            "message": "Failed to delete parcel (tracking: {tracking_number})"
+        },
+        "delete_not_found": {
+            "message": "Parcel not found (HTTP 404). The parcel with tracking number \"{tracking_number}\" may have already been deleted."
+        },
+        "device_config_entry_not_found": {
+            "message": "Config entry not found for device"
+        },
+        "edit_bad_request": {
+            "message": "Failed to edit parcel \"{parcel_name}\" (tracking: {tracking_number}). Bad request (HTTP 400). Please verify the tracking number and carrier code are correct."
+        },
+        "edit_failed": {
+            "message": "Failed to edit parcel \"{parcel_name}\" (tracking: {tracking_number})"
+        },
+        "edit_not_found": {
+            "message": "Parcel not found (HTTP 404). The original parcel may not exist or has already been modified."
+        },
+        "fetch_failed": {
+            "message": "Error fetching data from API: {error}"
+        },
+        "invalid_response": {
+            "message": "Received invalid response from Parcel App API"
+        },
+        "no_loaded_account": {
+            "message": "No loaded Parcel account found"
+        },
+        "not_found": {
+            "message": "Resource not found (HTTP 404)."
+        },
+        "rate_limited": {
+            "message": "Rate limit exceeded (HTTP 429). The Parcel App API allows 20 requests per hour. Please try again later."
+        },
+        "rate_limited_no_cache": {
+            "message": "Rate limited by Parcel API (429) and no cached data available."
+        },
+        "server_error": {
+            "message": "Parcel App server error (HTTP {status}). The service may be temporarily unavailable. Please try again later."
+        },
+        "unexpected_error": {
+            "message": "Unexpected error: {error}"
+        }
+    },
+    "common": {
+        "notification_add_title": "Parcel Added Successfully",
+        "notification_add_message": "Successfully added parcel \"{parcel_name}\" with tracking number {tracking_number}",
+        "notification_delete_title": "Parcel Deleted Successfully",
+        "notification_delete_message": "Successfully deleted parcel with tracking number {tracking_number}",
+        "notification_edit_title": "Parcel Edited Successfully",
+        "notification_edit_message": "Successfully edited parcel \"{parcel_name}\" with tracking number {tracking_number}",
+        "card_title": "Parcels",
+        "card_status_exception": "Needs attention",
+        "card_status_failed_attempt": "Delivery failed",
+        "card_status_out_for_delivery": "Out for delivery",
+        "card_status_pickup": "Ready for pickup",
+        "card_status_in_transit": "In transit",
+        "card_status_info_received": "Label created",
+        "card_status_not_found": "Not found",
+        "card_status_frozen": "No recent updates",
+        "card_status_unknown": "Unknown",
+        "card_status_delivered": "Delivered",
+        "card_pick_up": "Pick up",
+        "card_delivered_today": "Delivered today",
+        "card_delivered_yesterday": "Delivered yesterday",
+        "card_today": "Today",
+        "card_tomorrow": "Tomorrow",
+        "card_yesterday": "Yesterday",
+        "card_expected": "Expected {when}",
+        "card_copy": "Copy tracking number",
+        "card_copied": "Copied",
+        "card_unnamed_parcel": "Parcel",
+        "card_loading": "Loading parcels…",
+        "card_load_failed": "Could not load parcels",
+        "card_empty": "No parcels on the way.",
+        "card_count_active": "{count} active",
+        "card_count_arriving_today": "{count} arriving today",
+        "card_count_delivered_today": "{count} delivered today",
+        "card_count_hidden": "{count} more not shown",
+        "card_add_placeholder": "Add a tracking number",
+        "card_add_tracking_number": "Tracking number",
+        "card_add_clear": "Clear",
+        "card_add_submit": "Add parcel",
+        "card_add_detecting": "Detecting carrier…",
+        "card_add_change": "change",
+        "card_add_could_be": "Could be:",
+        "card_add_other": "other",
+        "card_add_carrier": "Carrier",
+        "card_add_carrier_placeholder": "Carrier – type to search",
+        "card_add_carriers_loading": "Loading carriers…",
+        "card_add_carriers_none": "No carrier matches “{query}”",
+        "card_add_carriers_search": "Type to search {count} carriers",
+        "card_add_name": "Parcel name",
+        "card_add_name_placeholder": "Name (optional)",
+        "card_add_postcode": "Postcode",
+        "card_add_postcode_link": "+ postcode",
+        "card_add_postcode_hint": "Some carriers, like PostNL and DPD Germany, need the delivery postcode",
+        "card_add_pick_carrier": "Pick a carrier first.",
+        "card_add_no_account": "Choose a Parcel account in the card settings to add parcels.",
+        "card_add_done": "Added “{name}” ({carrier}). It shows up after the next update.",
+        "card_add_failed": "Could not add the parcel.",
+        "card_editor_title": "Title",
+        "card_editor_delivered": "Delivered parcels (hidden after 1 day when empty)",
+        "card_editor_max_items": "Maximum parcels shown",
+        "card_editor_entry_id": "Parcel account (all accounts when empty)",
+        "card_editor_add_parcel": "Show a field to add parcels",
+        "card_editor_delivered_hide": "Never show",
+        "card_editor_delivered_1_day": "Hide after 1 day",
+        "card_editor_delivered_3_days": "Hide after 3 days",
+        "card_editor_delivered_7_days": "Hide after 7 days",
+        "card_editor_delivered_always": "Always show",
+        "card_config_max_items": "max_items must be 1 or more",
+        "card_config_delivered": "delivered must be one of: {options}"
     }
 }
