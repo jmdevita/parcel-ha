@@ -190,3 +190,38 @@ async def test_card_file_is_served(hass, aioclient_mock, hass_client):
     assert "parcelapp-card" in await response.text()
     # The Python side of the frontend package is not exposed.
     assert (await client.get(f"{URL_BASE}/__init__.py")).status == 404
+
+
+@pytest.mark.asyncio
+async def test_carriers_command_lists_known_carriers(
+    hass, aioclient_mock, hass_ws_client
+):
+    """The card's carrier picker gets every carrier, by name, with no API call."""
+    await _setup(hass, aioclient_mock)
+    calls_before = aioclient_mock.call_count
+    client = await hass_ws_client(hass)
+
+    await client.send_json({"id": 1, "type": "parcelapp/carriers"})
+    response = await client.receive_json()
+
+    assert response["success"] is True
+    assert response["result"]["carriers"] == [
+        {"code": "dhl", "name": "DHL Express"},
+        {"code": "usps", "name": "USPS"},
+    ]
+    assert aioclient_mock.call_count == calls_before
+
+
+@pytest.mark.asyncio
+async def test_carriers_command_unknown_entry_is_empty(
+    hass, aioclient_mock, hass_ws_client
+):
+    """An account that is not loaded has no carriers, rather than an error."""
+    await _setup(hass, aioclient_mock)
+    client = await hass_ws_client(hass)
+
+    await client.send_json({"id": 1, "type": "parcelapp/carriers", "entry_id": "nope"})
+    response = await client.receive_json()
+
+    assert response["success"] is True
+    assert response["result"]["carriers"] == []

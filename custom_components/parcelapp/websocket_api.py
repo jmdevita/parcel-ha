@@ -13,6 +13,10 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 from .dates import read_event_dates, read_expected
 
+# Codes the integration adds to the carrier list for its own sensors; not
+# carriers a parcel can be added with.
+INTERNAL_CARRIER_CODES = {"pholder", "none"}
+
 # Short, stable keys for the API's status codes; the card turns them into labels.
 STATUS_KEYS = {
     0: "delivered",
@@ -158,7 +162,42 @@ def websocket_deliveries(
     )
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/carriers",
+        vol.Optional("entry_id"): str,
+    }
+)
+@callback
+def websocket_carriers(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return Parcel's supported carriers, for the card's carrier picker.
+
+    Uses the list the integration already keeps; no API call is made.
+    """
+    carrier_codes: dict[str, Any] = {}
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if entry.state is not ConfigEntryState.LOADED:
+            continue
+        if "entry_id" in msg and entry.entry_id != msg["entry_id"]:
+            continue
+        data = entry.runtime_data.data or {}
+        carrier_codes.update(data.get("carrier_codes") or {})
+
+    carriers = [
+        {"code": code, "name": _carrier_name(carrier_codes, code) or code}
+        for code in carrier_codes
+        if isinstance(code, str) and code and code not in INTERNAL_CARRIER_CODES
+    ]
+    carriers.sort(key=lambda carrier: carrier["name"].casefold())
+    connection.send_result(msg["id"], {"carriers": carriers})
+
+
 @callback
 def async_register_websocket(hass: HomeAssistant) -> None:
     """Register the websocket commands."""
     websocket_api.async_register_command(hass, websocket_deliveries)
+    websocket_api.async_register_command(hass, websocket_carriers)
