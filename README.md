@@ -54,7 +54,7 @@ add_parcel: true
 
 | Option | Default | Description |
 |---|---|---|
-| `title` | `Parcels` | Card title. Set to an empty string to hide it. |
+| `title` | `Parcels`, in your language | Card title. Set to an empty string to hide it. |
 | `delivered` | `1_day` | How long delivered parcels stay on the card: `hide`, `1_day`, `3_days`, `7_days` or `always`. With `1_day`, a parcel delivered today is gone tomorrow. |
 | `max_items` | all | Maximum number of parcels to show. |
 | `entry_id` | all accounts | Limit the card to one Parcel account when several are set up. |
@@ -143,6 +143,13 @@ styles:
 
 </details>
 
+Translations
+------------
+
+The setup screens, sensor names, services, error messages and the dashboard card can all be translated. To add a language, copy [`en.json`](custom_components/parcelapp/translations/en.json) to a file named after the language code (for example `nl.json`) in the same folder, translate the texts, and open a pull request. Keep the keys and anything in `{braces}` as they are. Texts you leave out are shown in English.
+
+Sensor states, carrier names and tracking events are not translated.
+
 Services
 --------
 
@@ -158,7 +165,7 @@ Try them under **Developer Tools** > **Actions**. Carrier codes are listed in [P
 Sensors
 -------
 
-Entity IDs below are the older names. Setups made since roughly HA 2026.4 get a `parcel_app_` prefix (for example `sensor.parcel_app_parcel_active_shipment`); check **Developer Tools** > **States** for yours.
+Entity IDs below are the older names. Setups made since roughly HA 2026.4 get a `parcel_app_` prefix (for example `sensor.parcel_app_parcel_active_shipment`), and the newest ones are shorter (`sensor.parcel_app_active_shipment`) and can be in your Home Assistant language; check **Developer Tools** > **States** for yours.
 
 ### Active shipment
 

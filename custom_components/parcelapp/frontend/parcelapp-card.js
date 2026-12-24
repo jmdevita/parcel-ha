@@ -9,26 +9,94 @@ const REFRESH_MS = 60000;
 
 // tone: which theme colour the row uses. rank: sort order, lowest first.
 const STATUS = {
-  exception: { icon: "mdi:alert-circle-outline", tone: "error", rank: 0, label: "Needs attention" },
-  failed_attempt: { icon: "mdi:alert-outline", tone: "warning", rank: 0, label: "Delivery failed" },
-  out_for_delivery: { icon: "mdi:truck-fast-outline", tone: "success", rank: 1, label: "Out for delivery" },
-  pickup: { icon: "mdi:storefront-outline", tone: "info", rank: 2, label: "Ready for pickup" },
-  in_transit: { icon: "mdi:truck-delivery-outline", tone: "info", rank: 3, label: "In transit" },
-  info_received: { icon: "mdi:clipboard-text-clock-outline", tone: "neutral", rank: 3, label: "Label created" },
-  not_found: { icon: "mdi:help-circle-outline", tone: "neutral", rank: 4, label: "Not found" },
-  frozen: { icon: "mdi:snowflake", tone: "neutral", rank: 4, label: "No recent updates" },
-  unknown: { icon: "mdi:package-variant-closed", tone: "neutral", rank: 4, label: "Unknown" },
-  delivered: { icon: "mdi:package-variant-closed-check", tone: "neutral", rank: 5, label: "Delivered" },
+  exception: { icon: "mdi:alert-circle-outline", tone: "error", rank: 0 },
+  failed_attempt: { icon: "mdi:alert-outline", tone: "warning", rank: 0 },
+  out_for_delivery: { icon: "mdi:truck-fast-outline", tone: "success", rank: 1 },
+  pickup: { icon: "mdi:storefront-outline", tone: "info", rank: 2 },
+  in_transit: { icon: "mdi:truck-delivery-outline", tone: "info", rank: 3 },
+  info_received: { icon: "mdi:clipboard-text-clock-outline", tone: "neutral", rank: 3 },
+  not_found: { icon: "mdi:help-circle-outline", tone: "neutral", rank: 4 },
+  frozen: { icon: "mdi:snowflake", tone: "neutral", rank: 4 },
+  unknown: { icon: "mdi:package-variant-closed", tone: "neutral", rank: 4 },
+  delivered: { icon: "mdi:package-variant-closed-check", tone: "neutral", rank: 5 },
+};
+
+// The English text, shown until the translations load and if they can't.
+// Translations live in translations/<language>.json under "common", with these
+// same keys; a test checks that this copy matches en.json.
+const ENGLISH = {
+  "card_title": "Parcels",
+  "card_status_exception": "Needs attention",
+  "card_status_failed_attempt": "Delivery failed",
+  "card_status_out_for_delivery": "Out for delivery",
+  "card_status_pickup": "Ready for pickup",
+  "card_status_in_transit": "In transit",
+  "card_status_info_received": "Label created",
+  "card_status_not_found": "Not found",
+  "card_status_frozen": "No recent updates",
+  "card_status_unknown": "Unknown",
+  "card_status_delivered": "Delivered",
+  "card_pick_up": "Pick up",
+  "card_delivered_today": "Delivered today",
+  "card_delivered_yesterday": "Delivered yesterday",
+  "card_today": "Today",
+  "card_tomorrow": "Tomorrow",
+  "card_yesterday": "Yesterday",
+  "card_expected": "Expected {when}",
+  "card_copy": "Copy tracking number",
+  "card_copied": "Copied",
+  "card_unnamed_parcel": "Parcel",
+  "card_loading": "Loading parcels…",
+  "card_load_failed": "Could not load parcels",
+  "card_empty": "No parcels on the way.",
+  "card_count_active": "{count} active",
+  "card_count_arriving_today": "{count} arriving today",
+  "card_count_delivered_today": "{count} delivered today",
+  "card_count_hidden": "{count} more not shown",
+  "card_add_placeholder": "Add a tracking number",
+  "card_add_tracking_number": "Tracking number",
+  "card_add_clear": "Clear",
+  "card_add_submit": "Add parcel",
+  "card_add_detecting": "Detecting carrier…",
+  "card_add_change": "change",
+  "card_add_could_be": "Could be:",
+  "card_add_other": "other",
+  "card_add_carrier": "Carrier",
+  "card_add_carrier_placeholder": "Carrier – type to search",
+  "card_add_carriers_loading": "Loading carriers…",
+  "card_add_carriers_none": "No carrier matches “{query}”",
+  "card_add_carriers_search": "Type to search {count} carriers",
+  "card_add_name": "Parcel name",
+  "card_add_name_placeholder": "Name (optional)",
+  "card_add_postcode": "Postcode",
+  "card_add_postcode_link": "+ postcode",
+  "card_add_postcode_hint": "Some carriers, like PostNL and DPD Germany, need the delivery postcode",
+  "card_add_pick_carrier": "Pick a carrier first.",
+  "card_add_no_account": "Choose a Parcel account in the card settings to add parcels.",
+  "card_add_done": "Added “{name}” ({carrier}). It shows up after the next update.",
+  "card_add_failed": "Could not add the parcel.",
+  "card_editor_title": "Title",
+  "card_editor_delivered": "Delivered parcels (hidden after 1 day when empty)",
+  "card_editor_max_items": "Maximum parcels shown",
+  "card_editor_entry_id": "Parcel account (all accounts when empty)",
+  "card_editor_add_parcel": "Show a field to add parcels",
+  "card_editor_delivered_hide": "Never show",
+  "card_editor_delivered_1_day": "Hide after 1 day",
+  "card_editor_delivered_3_days": "Hide after 3 days",
+  "card_editor_delivered_7_days": "Hide after 7 days",
+  "card_editor_delivered_always": "Always show",
+  "card_config_max_items": "max_items must be 1 or more",
+  "card_config_delivered": "delivered must be one of: {options}"
 };
 
 // How long a delivered parcel stays on the card. The value is the number of
 // days counted from the delivery day, so 1 means "gone the next day".
 const DELIVERED_MODES = {
-  hide: { days: 0, label: "Never show" },
-  "1_day": { days: 1, label: "Hide after 1 day" },
-  "3_days": { days: 3, label: "Hide after 3 days" },
-  "7_days": { days: 7, label: "Hide after 7 days" },
-  always: { days: Infinity, label: "Always show" },
+  hide: { days: 0 },
+  "1_day": { days: 1 },
+  "3_days": { days: 3 },
+  "7_days": { days: 7 },
+  always: { days: Infinity },
 };
 const DEFAULT_DELIVERED = "1_day";
 
@@ -195,11 +263,50 @@ function daysBetween(fromIso, toIso) {
   return Math.round((to - from) / 86400000);
 }
 
+function fill(text, values) {
+  return text.replace(/\{(\w+)\}/g, (match, name) => (values && name in values ? values[name] : match));
+}
+
+// Home Assistant's translations for this integration, one request per language
+// shared by all cards. Texts missing from a language come back in English.
+const translations = new Map();
+// The last language loaded, for the card editor, which has no card to ask.
+let editorStrings = ENGLISH;
+
+function loadTranslations(hass, language) {
+  if (!translations.has(language)) {
+    const fetchCategory = async (category) => {
+      const { resources } = await hass.callWS({
+        type: "frontend/get_translations",
+        language,
+        category,
+        integration: ["parcelapp"],
+      });
+      const prefix = `component.parcelapp.${category}.`;
+      return Object.fromEntries(
+        Object.entries(resources)
+          .filter(([key]) => key.startsWith(prefix))
+          // Exception texts are listed as "<key>.message".
+          .map(([key, text]) => [key.slice(prefix.length).replace(/\.message$/, ""), text]),
+      );
+    };
+    const request = Promise.all([fetchCategory("common"), fetchCategory("exceptions")]).then(
+      ([common, exceptions]) => ({ common: { ...ENGLISH, ...common }, exceptions }),
+    );
+    // Try again next time, e.g. after a lost connection.
+    request.catch(() => translations.delete(language));
+    translations.set(language, request);
+  }
+  return translations.get(language);
+}
+
 class ParcelAppCard extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
     this._config = {};
+    this._strings = { common: ENGLISH, exceptions: {} };
+    this._stringsFor = null;
     this._data = null;
     this._error = null;
     this._open = new Set();
@@ -234,7 +341,7 @@ class ParcelAppCard extends HTMLElement {
   }
 
   static getStubConfig() {
-    return { title: "Parcels", delivered: DEFAULT_DELIVERED };
+    return { delivered: DEFAULT_DELIVERED };
   }
 
   static getConfigForm() {
@@ -246,7 +353,10 @@ class ParcelAppCard extends HTMLElement {
           selector: {
             select: {
               mode: "dropdown",
-              options: Object.entries(DELIVERED_MODES).map(([value, mode]) => ({ value, label: mode.label })),
+              options: Object.keys(DELIVERED_MODES).map((value) => ({
+                value,
+                label: editorStrings[`card_editor_delivered_${value}`],
+              })),
             },
           },
         },
@@ -254,33 +364,65 @@ class ParcelAppCard extends HTMLElement {
         { name: "entry_id", selector: { config_entry: { integration: "parcelapp" } } },
         { name: "add_parcel", selector: { boolean: {} } },
       ],
-      computeLabel: (field) =>
-        ({
-          title: "Title",
-          delivered: "Delivered parcels (hidden after 1 day when empty)",
-          max_items: "Maximum parcels shown",
-          entry_id: "Parcel account (all accounts when empty)",
-          add_parcel: "Show a field to add parcels",
-        })[field.name],
+      computeLabel: (field) => editorStrings[`card_editor_${field.name}`],
     };
   }
 
   setConfig(config) {
     if (config.max_items !== undefined && !(Number(config.max_items) >= 1)) {
-      throw new Error("max_items must be 1 or more");
+      throw new Error(this._t("config_max_items"));
     }
     if (config.delivered !== undefined && !(config.delivered in DELIVERED_MODES)) {
-      throw new Error(`delivered must be one of: ${Object.keys(DELIVERED_MODES).join(", ")}`);
+      throw new Error(this._t("config_delivered", { options: Object.keys(DELIVERED_MODES).join(", ") }));
     }
-    this._config = { title: "Parcels", ...config };
+    this._config = { ...config };
     this._render();
     if (this._hass && this.isConnected) this._load();
   }
 
   set hass(hass) {
     const first = !this._hass;
+    const languageChanged = first || this._hass.language !== hass.language;
     this._hass = hass;
+    if (languageChanged) this._loadStrings();
     if (first && this.isConnected) this._load();
+  }
+
+  // A text in the user's language. Keys are those of ENGLISH without "card_".
+  _t(key, values) {
+    return fill(this._strings.common[`card_${key}`], values);
+  }
+
+  _statusLabel(item) {
+    return this._t(`status_${item.status in STATUS ? item.status : "unknown"}`);
+  }
+
+  // An error from Home Assistant in the user's language, when it has one.
+  _errorText(err, fallback) {
+    const known =
+      err && err.translation_domain === "parcelapp" && this._strings.exceptions[err.translation_key];
+    if (known) return fill(known, err.translation_placeholders);
+    return (err && err.message) || this._t(fallback);
+  }
+
+  async _loadStrings() {
+    const language = this._hass.language || "en";
+    if (this._stringsFor === language) return;
+    this._stringsFor = language;
+    let strings;
+    try {
+      strings = await loadTranslations(this._hass, language);
+    } catch (err) {
+      // Keep the current texts; the minute refresh tries again.
+      if (this._stringsFor === language) this._stringsFor = null;
+      return;
+    }
+    // The language changed again while this one was loading.
+    if (this._stringsFor !== language) return;
+    this._strings = strings;
+    editorStrings = strings.common;
+    if (this._form) this._labelAddForm();
+    this._render();
   }
 
   connectedCallback() {
@@ -309,6 +451,7 @@ class ParcelAppCard extends HTMLElement {
 
   async _load() {
     if (!this._hass || this._loading) return;
+    this._loadStrings(); // does nothing once they are loaded
     this._loading = true;
     const message = { type: "parcelapp/deliveries" };
     if (this._config.entry_id) message.entry_id = this._config.entry_id;
@@ -316,7 +459,7 @@ class ParcelAppCard extends HTMLElement {
       this._data = await this._hass.callWS(message);
       this._error = null;
     } catch (err) {
-      this._error = (err && err.message) || "Could not load parcels";
+      this._error = err || {};
     } finally {
       this._loading = false;
     }
@@ -392,9 +535,9 @@ class ParcelAppCard extends HTMLElement {
 
   _formatDay(iso) {
     const diff = daysBetween(this._data.today, iso);
-    if (diff === 0) return "Today";
-    if (diff === 1) return "Tomorrow";
-    if (diff === -1) return "Yesterday";
+    if (diff === 0) return this._t("today");
+    if (diff === 1) return this._t("tomorrow");
+    if (diff === -1) return this._t("yesterday");
     const date = new Date(`${iso}T12:00:00`);
     if (diff > 1 && diff < 7) {
       return new Intl.DateTimeFormat(this._language(this._locale().date_format), { weekday: "short" }).format(date);
@@ -445,14 +588,14 @@ class ParcelAppCard extends HTMLElement {
     );
   }
 
-  _chip(item, status) {
+  _chip(item) {
     if (item.status === "delivered") {
       const ago = this._deliveredAgo(item);
-      const when = ago === 0 ? " today" : ago === 1 ? " yesterday" : "";
-      return el("span", "chip", `Delivered${when}`);
+      const text = ago === 0 ? "delivered_today" : ago === 1 ? "delivered_yesterday" : "status_delivered";
+      return el("span", "chip", this._t(text));
     }
     if (!this._chipShowsEta(item)) {
-      return el("span", "chip", item.status === "pickup" ? "Pick up" : status.label);
+      return el("span", "chip", item.status === "pickup" ? this._t("pick_up") : this._statusLabel(item));
     }
     const chip = el("span", "chip", this._formatDay(item.expected_date));
     const time = this._etaTime(item);
@@ -501,7 +644,7 @@ class ParcelAppCard extends HTMLElement {
     }, 1500);
   }
 
-  _details(item, status, key) {
+  _details(item, key) {
     const details = el("div", "details");
     if (item.event) details.append(el("div", "event", item.event));
     // The location is already on the row itself.
@@ -509,7 +652,7 @@ class ParcelAppCard extends HTMLElement {
     if (when) details.append(el("div", "meta", when));
     // The chip shows a status label for these, so the date would be lost.
     if (!this._chipShowsEta(item) && this._eta(item) && item.status !== "delivered") {
-      details.append(el("div", "meta", `Expected ${this._eta(item)}`));
+      details.append(el("div", "meta", this._t("expected", { when: this._eta(item) })));
     }
     if (item.tracking_number) {
       const copied = this._copied === key;
@@ -517,8 +660,8 @@ class ParcelAppCard extends HTMLElement {
       box.append(el("span", "number", item.tracking_number));
       const button = el("button", `copy${copied ? " done" : ""}`);
       button.type = "button";
-      button.setAttribute("aria-label", copied ? "Copied" : "Copy tracking number");
-      button.title = copied ? "Copied" : "Copy tracking number";
+      button.title = this._t(copied ? "copied" : "copy");
+      button.setAttribute("aria-label", button.title);
       const icon = document.createElement("ha-icon");
       icon.setAttribute("icon", copied ? "mdi:check" : "mdi:content-copy");
       button.append(icon);
@@ -526,7 +669,7 @@ class ParcelAppCard extends HTMLElement {
       box.append(button);
       details.append(box);
     }
-    if (!details.childElementCount) details.append(el("div", "meta", status.label));
+    if (!details.childElementCount) details.append(el("div", "meta", this._statusLabel(item)));
     return details;
   }
 
@@ -551,9 +694,10 @@ class ParcelAppCard extends HTMLElement {
 
     const text = el("div");
     text.style.minWidth = "0";
-    text.append(el("div", "name", item.description || item.tracking_number || "Parcel"));
+    text.append(el("div", "name", item.description || item.tracking_number || this._t("unnamed_parcel")));
     // Opened, the latest event moves into the details, so the line shows the status.
-    const second = open ? status.label : item.event || status.label;
+    const label = this._statusLabel(item);
+    const second = open ? label : item.event || label;
     text.append(el("div", "sub", [item.carrier, second].filter(Boolean).join(" · ")));
     if (item.event_location) {
       const place = el("div", "sub place");
@@ -566,10 +710,10 @@ class ParcelAppCard extends HTMLElement {
       text.append(el("div", "sub when", this._etaTime(item)));
     }
     row.append(text);
-    row.append(this._chip(item, status));
+    row.append(this._chip(item));
     wrapper.append(row);
 
-    if (open) wrapper.append(this._details(item, status, key));
+    if (open) wrapper.append(this._details(item, key));
     return wrapper;
   }
 
@@ -590,7 +734,8 @@ class ParcelAppCard extends HTMLElement {
     this._skeleton();
     const header = el("div", "header");
     const heading = el("div");
-    if (this._config.title) heading.append(el("div", "title", this._config.title));
+    const title = this._config.title === undefined ? this._t("title") : this._config.title;
+    if (title) heading.append(el("div", "title", title));
     header.append(heading);
     this._header.replaceWith(header);
     this._header = header;
@@ -608,28 +753,30 @@ class ParcelAppCard extends HTMLElement {
     this._body = card;
 
     if (this._error) {
-      card.append(el("div", "message", `${this._error}.`));
+      card.append(el("div", "message", `${this._errorText(this._error, "load_failed").replace(/\.$/, "")}.`));
       return;
     }
     if (!this._data) {
-      card.append(el("div", "message", "Loading parcels…"));
+      card.append(el("div", "message", this._t("loading")));
       return;
     }
 
     const all = this._data.deliveries;
     const active = all.filter((item) => item.status !== "delivered");
     const today = active.filter((item) => item.expected_date === this._data.today).length;
-    const parts = [`${active.length} active`];
-    if (today) parts.push(`${today} arriving today`);
+    const parts = [this._t("count_active", { count: active.length })];
+    if (today) parts.push(this._t("count_arriving_today", { count: today }));
     const deliveredToday = all.filter(
       (item) => item.status === "delivered" && this._deliveredAgo(item) === 0,
     ).length;
-    if (deliveredToday && this._deliveredDays() > 0) parts.push(`${deliveredToday} delivered today`);
+    if (deliveredToday && this._deliveredDays() > 0) {
+      parts.push(this._t("count_delivered_today", { count: deliveredToday }));
+    }
     heading.append(el("div", "summary", parts.join(" · ")));
 
     const items = this._visible();
     if (!items.length) {
-      card.append(el("div", "message", "No parcels on the way."));
+      card.append(el("div", "message", this._t("empty")));
       return;
     }
     const limit = Number(this._config.max_items) || items.length;
@@ -637,27 +784,23 @@ class ParcelAppCard extends HTMLElement {
     items.slice(0, limit).forEach((item) => list.append(this._row(item)));
     card.append(list);
     if (items.length > limit) {
-      card.append(el("div", "more", `${items.length - limit} more not shown`));
+      card.append(el("div", "more", this._t("count_hidden", { count: items.length - limit })));
     }
   }
 
   // ---- Adding a parcel ----------------------------------------------------
 
-  _iconButton(className, icon, label) {
+  _iconButton(className, icon) {
     const button = el("button", `copy ${className}`);
     button.type = "button";
-    button.setAttribute("aria-label", label);
-    button.title = label;
     const glyph = document.createElement("ha-icon");
     glyph.setAttribute("icon", icon);
     button.append(glyph);
     return button;
   }
 
-  _input(className, placeholder, label) {
+  _input(className) {
     const input = el("input", className);
-    input.placeholder = placeholder;
-    input.setAttribute("aria-label", label);
     input.autocomplete = "off";
     input.spellcheck = false;
     return input;
@@ -670,10 +813,10 @@ class ParcelAppCard extends HTMLElement {
     const f = (this._addEls = {});
 
     const field = el("div", "field");
-    f.number = this._input("number", "Add a tracking number", "Tracking number");
+    f.number = this._input("number");
     f.number.enterKeyHint = "go";
-    f.clear = this._iconButton("clear", "mdi:close", "Clear");
-    f.go = this._iconButton("go", "mdi:plus", "Add parcel");
+    f.clear = this._iconButton("clear", "mdi:close");
+    f.go = this._iconButton("go", "mdi:plus");
     f.go.type = "submit";
     const entry = el("div", "entry");
     entry.append(f.number, f.clear);
@@ -681,14 +824,15 @@ class ParcelAppCard extends HTMLElement {
 
     // "Detecting carrier…" while the number is checked.
     f.detecting = el("div", "line detecting");
-    f.detecting.append(el("span", "", "Detecting carrier…"));
+    f.detectingText = el("span");
+    f.detecting.append(f.detectingText);
 
     // "✨ DHL Express · change" when detected, "✓ DHL Express · change" when picked.
     f.detected = el("div", "line");
     f.spark = document.createElement("ha-icon");
     f.spark.className = "spark";
     f.detectedName = el("span", "carrier-name");
-    f.change = el("button", "link", "change");
+    f.change = el("button", "link");
     f.change.type = "button";
     f.detected.append(f.spark, f.detectedName, el("span", "", "·"), f.change);
 
@@ -699,7 +843,7 @@ class ParcelAppCard extends HTMLElement {
     // browser's <datalist> popup is missing in some app web views.
     f.pickLine = el("div", "line");
     const combo = el("div", "combo");
-    f.carrier = this._input("carrier", "Carrier – type to search", "Carrier");
+    f.carrier = this._input("carrier");
     f.carrier.setAttribute("role", "combobox");
     f.carrier.setAttribute("aria-autocomplete", "list");
     f.carrier.setAttribute("aria-controls", "carrier-menu");
@@ -713,11 +857,10 @@ class ParcelAppCard extends HTMLElement {
 
     // Name, and a postcode for the carriers that need one.
     f.extra = el("div", "line");
-    f.name = this._input("name", "Name (optional)", "Parcel name");
-    f.postcodeLink = el("button", "link", "+ postcode");
+    f.name = this._input("name");
+    f.postcodeLink = el("button", "link");
     f.postcodeLink.type = "button";
-    f.postcodeLink.title = "Some carriers, like PostNL and DPD Germany, need the delivery postcode";
-    f.postcode = this._input("postcode", "Postcode", "Postcode");
+    f.postcode = this._input("postcode");
     f.extra.append(f.name, f.postcodeLink, f.postcode);
 
     f.status = el("div", "status");
@@ -728,6 +871,7 @@ class ParcelAppCard extends HTMLElement {
     f.status.append(f.statusIcon, f.statusText);
 
     form.append(field, f.detecting, f.detected, f.choices, f.pickLine, f.extra, f.status);
+    this._labelAddForm();
 
     f.number.addEventListener("input", () => this._numberChanged());
     f.number.addEventListener("keydown", (event) => {
@@ -752,6 +896,28 @@ class ParcelAppCard extends HTMLElement {
       this._submitAdd();
     });
     return form;
+  }
+
+  // The form's fixed texts, set apart from building it so a language that
+  // loads later doesn't clear what was typed.
+  _labelAddForm() {
+    const f = this._addEls;
+    const label = (input, name, placeholder) => {
+      input.setAttribute("aria-label", this._t(name));
+      input.placeholder = this._t(placeholder);
+    };
+    label(f.number, "add_tracking_number", "add_placeholder");
+    label(f.carrier, "add_carrier", "add_carrier_placeholder");
+    label(f.name, "add_name", "add_name_placeholder");
+    label(f.postcode, "add_postcode", "add_postcode");
+    for (const [button, name] of [[f.clear, "add_clear"], [f.go, "add_submit"]]) {
+      button.title = this._t(name);
+      button.setAttribute("aria-label", button.title);
+    }
+    f.detectingText.textContent = this._t("add_detecting");
+    f.change.textContent = this._t("add_change");
+    f.postcodeLink.textContent = this._t("add_postcode_link");
+    f.postcodeLink.title = this._t("add_postcode_hint");
   }
 
   _syncAdd() {
@@ -780,7 +946,7 @@ class ParcelAppCard extends HTMLElement {
 
     f.choices.hidden = !showChoices;
     if (showChoices) {
-      f.choices.replaceChildren(el("span", "", "Could be:"));
+      f.choices.replaceChildren(el("span", "", this._t("add_could_be")));
       for (const choice of add.choices) {
         const pick = el("button", "pick", choice.name);
         pick.type = "button";
@@ -791,7 +957,7 @@ class ParcelAppCard extends HTMLElement {
         });
         f.choices.append(pick);
       }
-      const other = el("button", "link", "other");
+      const other = el("button", "link", this._t("add_other"));
       other.type = "button";
       other.addEventListener("click", () => this._choose());
       f.choices.append(other);
@@ -921,9 +1087,9 @@ class ParcelAppCard extends HTMLElement {
     });
     if (!rows.length) {
       const count = this._carriers ? this._carriers.size : 0;
-      let hint = "Loading carriers…";
-      if (query) hint = `No carrier matches “${query}”`;
-      else if (count) hint = `Type to search ${count} carriers`;
+      let hint = this._t("add_carriers_loading");
+      if (query) hint = this._t("add_carriers_none", { query });
+      else if (count) hint = this._t("add_carriers_search", { count });
       const row = el("li", "hint", hint);
       row.addEventListener("pointerdown", (event) => event.preventDefault());
       rows.push(row);
@@ -1093,7 +1259,7 @@ class ParcelAppCard extends HTMLElement {
     }
     if (!add.carrier) {
       add.choosing = true;
-      add.status = "Pick a carrier first.";
+      add.status = this._t("add_pick_carrier");
       add.tone = "error";
       this._syncAdd();
       f.carrier.focus();
@@ -1101,7 +1267,7 @@ class ParcelAppCard extends HTMLElement {
     }
     const device = this._addDevice();
     if (!device) {
-      add.status = "Choose a Parcel account in the card settings to add parcels.";
+      add.status = this._t("add_no_account");
       add.tone = "error";
       this._syncAdd();
       return;
@@ -1131,11 +1297,11 @@ class ParcelAppCard extends HTMLElement {
       window.clearTimeout(add.detectTimer);
       this._add = this._emptyAdd();
       for (const input of [f.number, f.carrier, f.name, f.postcode]) input.value = "";
-      this._showAdded(`Added “${name}” (${add.carrier.name}). It shows up after the next update.`);
+      this._showAdded(this._t("add_done", { name, carrier: add.carrier.name }));
       return;
     } catch (err) {
       add.busy = false;
-      add.status = (err && err.message) || "Could not add the parcel.";
+      add.status = this._errorText(err, "add_failed");
       add.tone = "error";
     }
     this._syncAdd();

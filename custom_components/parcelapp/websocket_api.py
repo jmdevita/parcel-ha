@@ -141,7 +141,11 @@ def websocket_deliveries(
         entries = [entry for entry in entries if entry.entry_id == msg["entry_id"]]
     if not entries:
         connection.send_error(
-            msg["id"], websocket_api.ERR_NOT_FOUND, "No loaded Parcel account found"
+            msg["id"],
+            websocket_api.ERR_NOT_FOUND,
+            "No loaded Parcel account found",
+            translation_domain=DOMAIN,
+            translation_key="no_loaded_account",
         )
         return
 

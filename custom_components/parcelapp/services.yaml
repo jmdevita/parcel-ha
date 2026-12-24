@@ -109,14 +109,14 @@ edit_parcel:
       required: false
       selector:
         text:
-    oldNumber:
+    old_number:
       name: "Old Tracking Number"
       description: "Current tracking number of the parcel to edit"
       example: "1234567890"
       required: true
       selector:
         text:
-    oldType:
+    old_type:
       name: "Old Courier"
       description: "Current courier/carrier code of the parcel to edit"
       example: "fedex"

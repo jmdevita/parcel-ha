@@ -65,14 +65,14 @@ class ParcelConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         title="Parcel",
                         data={"api_key": api_key, "account_token": account_token},
                     )
-                self._error = "Invalid API Key"
+                self._error = "invalid_api_key"
                 return self.async_show_form(
                     step_id="user",
                     data_schema=self._create_schema(),
                     errors={"base": self._error},
                 )
             except (aiohttp.ClientError, TimeoutError):
-                self._error = "Could not connect to the API"
+                self._error = "cannot_connect"
                 return self.async_show_form(
                     step_id="user",
                     data_schema=self._create_schema(),

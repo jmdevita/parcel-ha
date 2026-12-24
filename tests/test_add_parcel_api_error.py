@@ -35,7 +35,7 @@ async def _call_add(hass):
 
 
 @pytest.mark.asyncio
-async def test_add_parcel_shows_api_error_message(hass, aioclient_mock):
+async def test_add_parcel_shows_api_error_message(hass, aioclient_mock, loaded_translations):
     """A 400 with an error_message shows that message."""
     aioclient_mock.post(
         ADD_URL,
@@ -47,7 +47,7 @@ async def test_add_parcel_shows_api_error_message(hass, aioclient_mock):
 
 
 @pytest.mark.asyncio
-async def test_add_parcel_without_api_error_message(hass, aioclient_mock):
+async def test_add_parcel_without_api_error_message(hass, aioclient_mock, loaded_translations):
     """A 400 without a readable body keeps the generic message."""
     aioclient_mock.post(ADD_URL, text="Bad Request", status=400)
     with pytest.raises(HomeAssistantError, match="HTTP 400"):

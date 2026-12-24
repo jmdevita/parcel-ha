@@ -15,6 +15,10 @@ API: it is in the sensors after the next refresh_and_settle, as information rece
 with no events. While set_api_failure is on the fake refuses every add, so the \
 integration's error can be seen.
 
+parcelapp.edit_parcel and parcelapp.delete_parcel succeed too, but the fake API does not \
+apply them: the parcel stays as it was after a refresh. That is the fake's limit, not a \
+fault in the integration. Check the service's response, its notification and its errors.
+
 Dates in set_deliveries may use relative tokens so they stay valid on any day: \
 "{{now-3d|%d.%m.%Y %H:%M}}", "{{now+2h|%Y-%m-%dT%H:%M:%SZ}}" (units m, h, d; \
 strftime format after the bar). A delivery looks like: {"carrier_code": "dhl", \

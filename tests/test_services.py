@@ -11,7 +11,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.parcelapp.const import DOMAIN
 from custom_components.parcelapp.services import (
     async_register_services,
-    get_http_error_message,
+    get_http_error,
 )
 
 ADD_URL = "https://api.parcel.app/external/add-delivery/"
@@ -22,7 +22,7 @@ UPS_NUMBER = "1Z999AA10123456784"  # detected as UPS with full confidence
 
 
 @pytest.fixture
-async def services(hass):
+async def services(hass, loaded_translations):
     """Register the services against a config entry with a device, like a real setup."""
     await async_setup_component(hass, "persistent_notification", {})
     entry = MockConfigEntry(
@@ -325,7 +325,7 @@ async def test_edit_parcel_success(hass, aioclient_mock, services):
 async def test_edit_parcel_error_response(hass, aioclient_mock, services):
     aioclient_mock.post(EDIT_URL, text="error")
 
-    with pytest.raises(HomeAssistantError, match="Failed to edit parcel 'Renamed'"):
+    with pytest.raises(HomeAssistantError, match='Failed to edit parcel "Renamed"'):
         await _call(
             hass,
             "edit_parcel",
@@ -375,9 +375,9 @@ async def test_detect_carrier_no_match(hass, services):
     assert result == {"tracking_number": "ZZZNOTREAL", "matches": [], "best_match": None}
 
 
-# ---------------------------------------------------- get_http_error_message
+# ---------------------------------------------------- get_http_error
 
 
-def test_http_error_message_unexpected_status():
-    message = get_http_error_message(418, "add")
+async def test_http_error_unexpected_status(hass, loaded_translations):
+    message = str(get_http_error(418, "add"))
     assert "HTTP 418" in message

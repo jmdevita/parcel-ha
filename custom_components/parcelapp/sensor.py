@@ -50,11 +50,13 @@ async def async_setup_entry(
 class RecentShipment(CoordinatorEntity, RestoreEntity, SensorEntity):
     """Representation of a sensor that fetches the top value from an API."""
 
+    _attr_has_entity_name = True
+
     def __init__(self, coordinator: ParcelUpdateCoordinator) -> None:
         """Initialize the sensor."""
         super().__init__(coordinator)
         self._hass_custom_attributes = {}
-        self._attr_name = "Parcel Recent Shipment"
+        self._attr_translation_key = "recent_shipment"
         self._attr_unique_id = f"{coordinator.config_entry.entry_id}_recent_shipment"
         self._globalid = "Parcel_Recent_Shipment"
         self._attr_icon = "mdi:package"
@@ -177,6 +179,7 @@ class RecentShipment(CoordinatorEntity, RestoreEntity, SensorEntity):
 class ActiveShipment(CoordinatorEntity, RestoreEntity, SensorEntity):
     """Representation of a sensor that manipulates the data from the API, presents the next parcel due, and presents multiple attributes."""
 
+    _attr_has_entity_name = True
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_native_unit_of_measurement = "parcels"
 
@@ -184,7 +187,7 @@ class ActiveShipment(CoordinatorEntity, RestoreEntity, SensorEntity):
         """Initialize the sensor."""
         super().__init__(coordinator)
         self._hass_custom_attributes = {}
-        self._attr_name = "Parcel Active Shipment"
+        self._attr_translation_key = "active_shipment"
         self._attr_unique_id = f"{coordinator.config_entry.entry_id}_active_shipment"
         self._globalid = "Parcel_Active_Shipment"
         self._attr_icon = "mdi:package"
@@ -457,6 +460,7 @@ class ActiveShipment(CoordinatorEntity, RestoreEntity, SensorEntity):
 class CollectionShipment(CoordinatorEntity, RestoreEntity, SensorEntity):
     """Representation of a sensor that reports any parcels currently ready for collection."""
 
+    _attr_has_entity_name = True
     # Disabled by default
     _attr_entity_registry_enabled_default = False
     _attr_state_class = SensorStateClass.MEASUREMENT
@@ -466,7 +470,7 @@ class CollectionShipment(CoordinatorEntity, RestoreEntity, SensorEntity):
         """Initialize the sensor."""
         super().__init__(coordinator)
         self._hass_custom_attributes = {}
-        self._attr_name = "Parcel Collection Shipment"
+        self._attr_translation_key = "collection_shipment"
         self._attr_unique_id = f"{coordinator.config_entry.entry_id}_collection_shipment"
         self._globalid = "Parcel_Collection_Shipment"
         self._attr_icon = "mdi:package-up"
@@ -568,6 +572,7 @@ class CollectionShipment(CoordinatorEntity, RestoreEntity, SensorEntity):
 class RawShipmentData(CoordinatorEntity, RestoreEntity, SensorEntity):
     """Representation of a sensor that fetches the raw data from the API."""
 
+    _attr_has_entity_name = True
     # Disabled by default
     _attr_entity_registry_enabled_default = False
 
@@ -575,7 +580,7 @@ class RawShipmentData(CoordinatorEntity, RestoreEntity, SensorEntity):
         """Initialize the sensor."""
         super().__init__(coordinator)
         self._hass_custom_attributes = {}
-        self._attr_name = "Parcel Raw Shipment Data"
+        self._attr_translation_key = "raw_shipment_data"
         self._attr_unique_id = f"{coordinator.config_entry.entry_id}_raw_shipment_data"
         self._globalid = "Parcel_Raw_Shipment_Data"
         self._attr_icon = "mdi:package-down"
@@ -671,7 +676,7 @@ class NormalizedShipmentData(RawShipmentData):
     def __init__(self, coordinator: ParcelUpdateCoordinator) -> None:
         """Initialize the sensor."""
         super().__init__(coordinator)
-        self._attr_name = "Parcel Normalized Shipment Data"
+        self._attr_translation_key = "normalized_shipment_data"
         self._attr_unique_id = (
             f"{coordinator.config_entry.entry_id}_normalized_shipment_data"
         )
