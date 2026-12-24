@@ -1,0 +1,307 @@
+{
+    "config": {
+        "step": {
+            "user": {
+                "title": "Parcel instellen",
+                "description": "Stel het volgen van pakketten via Parcel in",
+                "data": {
+                    "api_key": "API-sleutel (verplicht)",
+                    "account_token": "Accounttoken (optioneel) | BÈTA"
+                }
+            }
+        },
+        "error": {
+            "invalid_api_key": "Ongeldige API-sleutel",
+            "cannot_connect": "Kan geen verbinding maken met de Parcel-API"
+        }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "title": "Parcel-instellingen wijzigen",
+                "description": "Wijzig de API-sleutel en het accounttoken voor Parcel",
+                "data": {
+                    "api_key": "API-sleutel (verplicht)",
+                    "account_token": "Accounttoken (optioneel) | BÈTA",
+                    "update_interval_minutes": "Update-interval",
+                    "default_postcode": "Standaardpostcode"
+                },
+                "data_description": {
+                    "update_interval_minutes": "Hoe vaak er op updates van pakketten wordt gecontroleerd (in minuten). Limiet van de API: 20 verzoeken per uur.",
+                    "default_postcode": "Postcode van je bezorgadres. Wordt met add_parcel meegestuurd als je daar zelf geen postcode opgeeft; Parcel bewaart de postcode alleen voor vervoerders die hem nodig hebben (bijv. DPD Duitsland en PostNL)."
+                }
+            }
+        },
+        "error": {
+            "invalid_api_key": "Ongeldige API-sleutel",
+            "cannot_connect": "Kan geen verbinding maken met de Parcel-API"
+        }
+    },
+    "services": {
+        "add_parcel": {
+            "name": "Pakket toevoegen",
+            "description": "Voegt een nieuw pakket toe aan Parcel om te volgen",
+            "fields": {
+                "device_id": {
+                    "name": "Apparaat",
+                    "description": "Het Parcel App-apparaat dat je wilt gebruiken."
+                },
+                "parcel_name": {
+                    "name": "Naam van pakket",
+                    "description": "De naam van het pakket dat je wilt volgen"
+                },
+                "tracking_number": {
+                    "name": "Trackingnummer",
+                    "description": "Het trackingnummer van het pakket"
+                },
+                "courier": {
+                    "name": "Vervoerder",
+                    "description": "De vervoerder die het pakket bezorgt. Laat je dit leeg, dan wordt de vervoerder automatisch herkend aan het trackingnummer. De codes van ondersteunde vervoerders vind je op {supported_carriers_url}."
+                },
+                "language": {
+                    "name": "Taal",
+                    "description": "Taal van de bezorginformatie (tweeletterige ISO 639-1-code, bijv. 'nl', 'en' of 'de'). Welke talen beschikbaar zijn, verschilt per vervoerder. Standaard is dit Engels."
+                },
+                "postcode": {
+                    "name": "Postcode",
+                    "description": "Postcode van het bezorgadres. Verplicht voor sommige vervoerders (bijv. DPD Duitsland en PostNL); de andere negeren dit veld."
+                },
+                "email": {
+                    "name": "E-mailadres",
+                    "description": "E-mailadres dat bij de bestelling hoort. Verplicht voor sommige diensten (bijv. Apple Store); de andere negeren dit veld."
+                },
+                "send_push_confirmation": {
+                    "name": "Pushmelding sturen",
+                    "description": "Stuur een pushmelding als het pakket is toegevoegd"
+                }
+            }
+        },
+        "delete_parcel": {
+            "name": "Pakket verwijderen",
+            "description": "Verwijdert een pakket uit Parcel",
+            "fields": {
+                "device_id": {
+                    "name": "Apparaat",
+                    "description": "Het Parcel App-apparaat dat je wilt gebruiken."
+                },
+                "tracking_number": {
+                    "name": "Trackingnummer",
+                    "description": "Het trackingnummer van het pakket dat je wilt verwijderen"
+                },
+                "type": {
+                    "name": "Vervoerder",
+                    "description": "De code van de vervoerder die het pakket bezorgt. Voor ACS Courier is dat bijvoorbeeld 'acs'. De codes van ondersteunde vervoerders vind je op {supported_carriers_url}."
+                }
+            }
+        },
+        "edit_parcel": {
+            "name": "Pakket bewerken",
+            "description": "Bewerkt een bestaand pakket in Parcel",
+            "fields": {
+                "device_id": {
+                    "name": "Apparaat",
+                    "description": "Het Parcel App-apparaat dat je wilt gebruiken."
+                },
+                "parcel_name": {
+                    "name": "Naam van pakket",
+                    "description": "De nieuwe naam van het pakket"
+                },
+                "tracking_number": {
+                    "name": "Trackingnummer",
+                    "description": "Het nieuwe trackingnummer van het pakket"
+                },
+                "courier": {
+                    "name": "Vervoerder",
+                    "description": "De nieuwe vervoerder van het pakket. Laat je dit leeg, dan wordt de vervoerder automatisch herkend aan het trackingnummer. De codes van ondersteunde vervoerders vind je op {supported_carriers_url}."
+                },
+                "old_number": {
+                    "name": "Oude trackingnummer",
+                    "description": "Het oorspronkelijke trackingnummer van het pakket"
+                },
+                "old_type": {
+                    "name": "Oude vervoerder",
+                    "description": "De huidige vervoerderscode van het pakket dat je wilt bewerken"
+                }
+            }
+        },
+        "detect_carrier": {
+            "name": "Vervoerder herkennen",
+            "description": "Herkent de vervoerder aan een trackingnummer",
+            "fields": {
+                "tracking_number": {
+                    "name": "Trackingnummer",
+                    "description": "Het trackingnummer waarvan je de vervoerder wilt weten"
+                }
+            }
+        }
+    },
+    "entity": {
+        "sensor": {
+            "recent_shipment": {
+                "name": "Recente zending"
+            },
+            "active_shipment": {
+                "name": "Actieve zending"
+            },
+            "collection_shipment": {
+                "name": "Op te halen zending"
+            },
+            "raw_shipment_data": {
+                "name": "Ruwe zendinggegevens"
+            },
+            "normalized_shipment_data": {
+                "name": "Genormaliseerde zendinggegevens"
+            }
+        }
+    },
+    "exceptions": {
+        "account_token_not_configured": {
+            "message": "Er is geen accounttoken ingesteld. Stel de integratie opnieuw in."
+        },
+        "add_bad_request": {
+            "message": "Pakket \"{parcel_name}\" (trackingnummer: {tracking_number}) kon niet worden toegevoegd. De Parcel-API heeft het verzoek geweigerd (HTTP 400 - Bad Request). Controleer of het trackingnummer en de vervoerderscode kloppen."
+        },
+        "add_failed": {
+            "message": "Pakket \"{parcel_name}\" (trackingnummer: {tracking_number}) kon niet worden toegevoegd. De Parcel-API gaf een fout: {error}"
+        },
+        "api_key_not_configured": {
+            "message": "Er is geen API-sleutel ingesteld. Stel de integratie opnieuw in met je API-sleutel."
+        },
+        "auth_failed_account_token": {
+            "message": "Aanmelden mislukt (HTTP {status}). Je accounttoken is mogelijk ongeldig of verlopen. Stel de integratie opnieuw in."
+        },
+        "auth_failed_api_key": {
+            "message": "Aanmelden mislukt (HTTP {status}). Je API-sleutel is mogelijk ongeldig of verlopen. Stel de integratie opnieuw in."
+        },
+        "carrier_ambiguous": {
+            "message": "Meerdere vervoerders passen bij trackingnummer \"{tracking_number}\": {carriers}. Vul het veld Vervoerder in om er een te kiezen."
+        },
+        "carrier_not_detected": {
+            "message": "De vervoerder van trackingnummer \"{tracking_number}\" kon niet automatisch worden herkend. Vul het veld Vervoerder zelf in. De codes van ondersteunde vervoerders vind je op {supported_carriers_url}."
+        },
+        "carrier_not_supported": {
+            "message": "Herkende vervoerder(s): [{carriers}], maar daar hoort geen ondersteunde Parcel-code bij. Vul het veld Vervoerder zelf in."
+        },
+        "communication_failed": {
+            "message": "De communicatie met de Parcel-API is mislukt (HTTP {status}). Controleer je internetverbinding en probeer het opnieuw."
+        },
+        "config_entry_not_found": {
+            "message": "Geen configuratie-item gevonden"
+        },
+        "delete_bad_request": {
+            "message": "Pakket (trackingnummer: {tracking_number}) kon niet worden verwijderd. Ongeldig verzoek (HTTP 400). Controleer of het trackingnummer en de vervoerder kloppen."
+        },
+        "delete_failed": {
+            "message": "Pakket (trackingnummer: {tracking_number}) kon niet worden verwijderd"
+        },
+        "delete_not_found": {
+            "message": "Pakket niet gevonden (HTTP 404). Het pakket met trackingnummer \"{tracking_number}\" is mogelijk al verwijderd."
+        },
+        "device_config_entry_not_found": {
+            "message": "Geen configuratie-item gevonden voor het apparaat"
+        },
+        "edit_bad_request": {
+            "message": "Pakket \"{parcel_name}\" (trackingnummer: {tracking_number}) kon niet worden bewerkt. Ongeldig verzoek (HTTP 400). Controleer of het trackingnummer en de vervoerderscode kloppen."
+        },
+        "edit_failed": {
+            "message": "Pakket \"{parcel_name}\" (trackingnummer: {tracking_number}) kon niet worden bewerkt"
+        },
+        "edit_not_found": {
+            "message": "Pakket niet gevonden (HTTP 404). Het oorspronkelijke pakket bestaat mogelijk niet of is al gewijzigd."
+        },
+        "fetch_failed": {
+            "message": "Fout bij het ophalen van gegevens uit de API: {error}"
+        },
+        "invalid_response": {
+            "message": "Ongeldig antwoord ontvangen van de Parcel-API"
+        },
+        "no_loaded_account": {
+            "message": "Geen geladen Parcel-account gevonden"
+        },
+        "not_found": {
+            "message": "Niet gevonden (HTTP 404)."
+        },
+        "rate_limited": {
+            "message": "Te veel verzoeken (HTTP 429). De Parcel-API staat 20 verzoeken per uur toe. Probeer het later opnieuw."
+        },
+        "rate_limited_no_cache": {
+            "message": "De limiet van de Parcel-API is bereikt (429) en er zijn geen eerder opgehaalde gegevens beschikbaar."
+        },
+        "server_error": {
+            "message": "Serverfout bij Parcel (HTTP {status}). De dienst is mogelijk tijdelijk niet beschikbaar. Probeer het later opnieuw."
+        },
+        "unexpected_error": {
+            "message": "Onverwachte fout: {error}"
+        }
+    },
+    "common": {
+        "notification_add_title": "Pakket toegevoegd",
+        "notification_add_message": "Pakket \"{parcel_name}\" met trackingnummer {tracking_number} is toegevoegd",
+        "notification_delete_title": "Pakket verwijderd",
+        "notification_delete_message": "Het pakket met trackingnummer {tracking_number} is verwijderd",
+        "notification_edit_title": "Pakket bewerkt",
+        "notification_edit_message": "Pakket \"{parcel_name}\" met trackingnummer {tracking_number} is bewerkt",
+        "card_title": "Pakketten",
+        "card_status_exception": "Vraagt aandacht",
+        "card_status_failed_attempt": "Bezorging mislukt",
+        "card_status_out_for_delivery": "Wordt bezorgd",
+        "card_status_pickup": "Klaar om op te halen",
+        "card_status_in_transit": "Onderweg",
+        "card_status_info_received": "Aangemeld",
+        "card_status_not_found": "Niet gevonden",
+        "card_status_frozen": "Geen recente updates",
+        "card_status_unknown": "Onbekend",
+        "card_status_delivered": "Bezorgd",
+        "card_pick_up": "Ophalen",
+        "card_delivered_today": "Vandaag bezorgd",
+        "card_delivered_yesterday": "Gisteren bezorgd",
+        "card_today": "Vandaag",
+        "card_tomorrow": "Morgen",
+        "card_yesterday": "Gisteren",
+        "card_expected": "Verwacht: {when}",
+        "card_copy": "Trackingnummer kopiëren",
+        "card_copied": "Gekopieerd",
+        "card_unnamed_parcel": "Pakket",
+        "card_loading": "Pakketten laden…",
+        "card_load_failed": "Kan pakketten niet laden",
+        "card_empty": "Geen pakketten onderweg.",
+        "card_count_active": "{count} actief",
+        "card_count_arriving_today": "{count} vandaag verwacht",
+        "card_count_delivered_today": "{count} vandaag bezorgd",
+        "card_count_hidden": "Nog {count} niet getoond",
+        "card_add_placeholder": "Voeg een trackingnummer toe",
+        "card_add_tracking_number": "Trackingnummer",
+        "card_add_clear": "Wissen",
+        "card_add_submit": "Pakket toevoegen",
+        "card_add_detecting": "Vervoerder herkennen…",
+        "card_add_change": "wijzigen",
+        "card_add_could_be": "Mogelijk:",
+        "card_add_other": "andere",
+        "card_add_carrier": "Vervoerder",
+        "card_add_carrier_placeholder": "Vervoerder – typ om te zoeken",
+        "card_add_carriers_loading": "Vervoerders laden…",
+        "card_add_carriers_none": "Geen vervoerder gevonden voor “{query}”",
+        "card_add_carriers_search": "Typ om in {count} vervoerders te zoeken",
+        "card_add_name": "Naam van pakket",
+        "card_add_name_placeholder": "Naam (optioneel)",
+        "card_add_postcode": "Postcode",
+        "card_add_postcode_link": "+ postcode",
+        "card_add_postcode_hint": "Sommige vervoerders, zoals PostNL en DPD Duitsland, hebben de postcode van het bezorgadres nodig",
+        "card_add_pick_carrier": "Kies eerst een vervoerder.",
+        "card_add_no_account": "Kies een Parcel-account in de kaartinstellingen om pakketten toe te voegen.",
+        "card_add_done": "“{name}” ({carrier}) is toegevoegd. Het pakket verschijnt na de volgende update.",
+        "card_add_failed": "Kan het pakket niet toevoegen.",
+        "card_editor_title": "Titel",
+        "card_editor_delivered": "Bezorgde pakketten (na 1 dag verborgen als dit leeg is)",
+        "card_editor_max_items": "Maximaal aantal pakketten",
+        "card_editor_entry_id": "Parcel-account (alle accounts als dit leeg is)",
+        "card_editor_add_parcel": "Veld tonen om pakketten toe te voegen",
+        "card_editor_delivered_hide": "Nooit tonen",
+        "card_editor_delivered_1_day": "Na 1 dag verbergen",
+        "card_editor_delivered_3_days": "Na 3 dagen verbergen",
+        "card_editor_delivered_7_days": "Na 7 dagen verbergen",
+        "card_editor_delivered_always": "Altijd tonen",
+        "card_config_max_items": "max_items moet 1 of hoger zijn",
+        "card_config_delivered": "delivered moet een van deze waarden zijn: {options}"
+    }
+}
